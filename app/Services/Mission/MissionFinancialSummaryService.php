@@ -110,11 +110,11 @@ class MissionFinancialSummaryService
 
             if ($net_impact > 0) {
             
-            $finalBalance = $totalReel - ($totalAdvance + $totalRegulation) ;
+            $finalBalance = ($totalReel + $totalAllowances ) - ($totalAdvance + $totalRegulation) ;
 
         } else {
             
-            $finalBalance = $totalReel - ($totalAdvance - $totalRegulation) ;
+            $finalBalance = ($totalReel + $totalAllowances ) - ($totalAdvance - $totalRegulation) ;
 
         }
 

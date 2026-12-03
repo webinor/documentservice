@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreMissionAllowanceRequest;
 use App\Http\Requests\UpdateMissionAllowanceRequest;
 use App\Models\Misc\Document;
@@ -12,8 +13,10 @@ use App\Services\Document\DocumentService;
 use App\Services\Mission\MissionAllowanceCalculator;
 use App\Services\Mission\MissionAllowanceService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class MissionAllowanceController extends Controller
 {
@@ -200,10 +203,196 @@ class MissionAllowanceController extends Controller
      * @param  \App\Http\Requests\StoreMissionAllowanceRequest  $request
      * @return \Illuminate\Http\Response
      */
-    public function store(StoreMissionAllowanceRequest $request)
-    {
-        //
+
+    /**
+ * Enregistre les indemnités réelles d'une mission.
+ *
+ * Une indemnité FINAL est créée si elle n'existe pas.
+ * Si elle existe déjà, elle est mise à jour.
+ * Les indemnités ESTIMATED ne sont jamais modifiées.
+ */
+public function store(
+    StoreMissionAllowanceRequest $request,
+    $documentIdentifier,
+    DocumentService $documentService,
+    MissionAllowanceService $service
+) {
+    $document = $documentService->getDoc($documentIdentifier);
+    $document->load('mission');
+
+    $mission = $document->mission;
+
+    if (!$mission) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Mission introuvable.',
+        ], 404);
     }
+
+    $data = $request->validated();
+
+    try {
+        DB::transaction(function () use ($mission, $data) {
+
+            foreach ($data['allowances'] as $input) {
+
+                // Vérifier que le type existe dans le prévisionnel.
+                $estimated = $mission->allowances()
+                    ->where('allowance_type_id', $input['allowance_type_id'])
+                    ->where('calculation_stage', 'ESTIMATED')
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$estimated) {
+                    throw ValidationException::withMessages([
+                        'allowances' => [
+                            "Le type d'indemnité {$input['allowance_type_id']} "
+                            . "n'existe pas dans le prévisionnel.",
+                        ],
+                    ]);
+                }
+
+                // Rechercher l'indemnité réelle existante.
+                $final = $mission->allowances()
+                    ->where('allowance_type_id', $input['allowance_type_id'])
+                    ->where('calculation_stage', 'FINAL')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($final && ($final->approved_at || $final->paid_at)) {
+                    throw ValidationException::withMessages([
+                        'allowances' => [
+                            "L'indemnité {$estimated->allowance_type_id} "
+                            . "est déjà approuvée ou payée et ne peut plus être modifiée.",
+                        ],
+                    ]);
+                }
+
+                if ($final && $final->status !== 'ACTIVE') {
+                    throw ValidationException::withMessages([
+                        'allowances' => [
+                            "L'indemnité {$estimated->allowance_type_id} "
+                            . "n'est pas modifiable.",
+                        ],
+                    ]);
+                }
+
+                $unitAmount = (float) $estimated->unit_amount;
+                $quantity = (int) $input['quantity'];
+
+                $values = [
+                    'quantity' => $quantity,
+                    'unit_amount' => $unitAmount,
+                    'total' => round($unitAmount * $quantity, 2),
+                    'status' => 'ACTIVE',
+                    'currency' => $estimated->currency,
+                    'policy_id' => $estimated->policy_id,
+                    'policy_snapshot' => $estimated->policy_snapshot,
+                    'metadata' => $estimated->metadata,
+                ];
+
+//                 $allowance->quantity = $quantity;
+// $allowance->unit_amount = $unitAmount;
+// $allowance->total = $total;
+
+// $allowance->policy_id = $policy->id;
+
+// $allowance->policy_snapshot = $this->buildPolicySnapshot(
+//     $policy,
+//     $quantity,
+//     $unitAmount,
+//     $total
+// );
+
+// $allowance->save();
+
+                if ($final) {
+                    $final->update($values);
+                } else {
+                    $mission->allowances()->create(array_merge(
+                        $values,
+                        [
+                            'allowance_type_id' => $estimated->allowance_type_id,
+                            'calculation_stage' => 'FINAL',
+                        ]
+                    ));
+                }
+            }
+        });
+
+        return response()->json(array_merge(
+            [
+                'success' => true,
+                'message' => 'Les indemnités réelles ont été enregistrées.',
+            ],
+            $service->calculate($mission->fresh())
+        ));
+
+    } catch (ValidationException $exception) {
+        throw $exception;
+
+    } catch (\Throwable $exception) {
+
+        Log::error('Erreur lors de l’enregistrement des indemnités réelles.', [
+            'mission_id' => $mission->id,
+            'error' => $exception->getMessage(),
+        ]);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Une erreur est survenue lors de l’enregistrement des indemnités.',
+        ], 500);
+    }
+}
+
+
+/**
+ * Met à jour une indemnité réelle.
+ */
+public function update(
+    UpdateMissionAllowanceRequest $request,
+    MissionAllowance $missionAllowance
+) {
+    if ($missionAllowance->calculation_stage !== 'FINAL') {
+        return response()->json([
+            'success' => false,
+            'message' => 'Seules les indemnités réelles peuvent être modifiées.',
+        ], 422);
+    }
+
+    if ($missionAllowance->approved_at || $missionAllowance->paid_at) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Cette indemnité est déjà approuvée ou payée.',
+        ], 422);
+    }
+
+    if ($missionAllowance->status !== 'ACTIVE') {
+        return response()->json([
+            'success' => false,
+            'message' => 'Cette indemnité ne peut plus être modifiée.',
+        ], 422);
+    }
+
+    $data = $request->validated();
+
+    $missionAllowance->quantity = (int) $data['quantity'];
+
+    $missionAllowance->total = round(
+        (float) $missionAllowance->unit_amount
+        * (int) $data['quantity'],
+        2
+    );
+
+    $missionAllowance->save();
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Indemnité mise à jour.',
+        'allowance' => $missionAllowance->fresh()->load('allowanceType'),
+    ]);
+}
+   
 
     /**
      * Display the specified resource.
@@ -234,7 +423,7 @@ class MissionAllowanceController extends Controller
      * @param  \App\Models\MissionAllowance  $missionAllowance
      * @return \Illuminate\Http\Response
      */
-    public function update(
+    public function Oldupdate(
         UpdateMissionAllowanceRequest $request,
         MissionAllowance $missionAllowance
     ) {

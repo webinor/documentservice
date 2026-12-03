@@ -717,10 +717,10 @@ public function store(
     $documentIdentifier,
     FileManager $fileManager
 ) {
-    $validated = $request->validate([
-        'reference' => ['nullable', 'string', 'max:255'],
-        'receipt' => ['nullable', 'file', 'max:20480'],
-    ]);
+   $validated = $request->validate([
+    'reference' => ['nullable', 'string', 'max:255'],
+    'receipt' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
+]);
 
     $document = Str::isUuid($documentIdentifier)
         ? Document::where('uuid', $documentIdentifier)->firstOrFail()

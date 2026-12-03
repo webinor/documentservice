@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreAllowanceTypeRequest;
 use App\Http\Requests\UpdateAllowanceTypeRequest;
 use App\Models\AllowanceType;
+use Illuminate\Http\JsonResponse;
 
 class AllowanceTypeController extends Controller
 {
@@ -13,9 +14,25 @@ class AllowanceTypeController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
-    public function index()
+   /**
+     * Retourne les types d'indemnités actifs.
+     */
+    public function index(): JsonResponse
     {
-        //
+        $types = AllowanceType::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get([
+                'id',
+                'code',
+                'name',
+                // 'description',
+            ]);
+
+        return response()->json([
+            'success' => true,
+            'items' => $types,
+        ]);
     }
 
     /**

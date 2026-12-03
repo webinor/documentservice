@@ -31,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
             return new ReceiptSourceResolverRegistry([
                 $app->make(RegularizationReceiptResolver::class),
                 $app->make(PurchaseReceiptResolver::class),
-                // $app->make(MissionReceiptResolver::class),
+                $app->make(MissionReceiptResolver::class),
             ]);
         }
     );

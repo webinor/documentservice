@@ -24,7 +24,9 @@ class StoreMissionAllowanceRequest extends FormRequest
     public function rules()
     {
         return [
-            //
-        ];
+        'allowances' => 'required|array|min:1',
+        'allowances.*.allowance_type_id' => 'required|integer|distinct',
+        'allowances.*.quantity' => 'required|integer|min:0',
+    ];
     }
 }

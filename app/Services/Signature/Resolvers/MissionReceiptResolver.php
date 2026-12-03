@@ -16,7 +16,7 @@ class MissionReceiptResolver implements ReceiptSourceResolverInterface
     public function resolve(Document $document): Collection
     {
         $mission = $document->mission()
-            ->with('mission_expenses.file')
+            // ->with('mission_expenses.file')
             ->with('receipts.file')
             ->first();
 
@@ -24,11 +24,11 @@ class MissionReceiptResolver implements ReceiptSourceResolverInterface
             return collect();
         }
 
-        return $mission->mission_expenses
-            ->map(function ($expense) {
+        return $mission->receipts
+            ->map(function ($receipt) {
                 return [
-                    'source' => $expense,
-                    'file' => $expense->file,
+                    'source' => $receipt,
+                    'file' => $receipt->file,
                 ];
             });
     }

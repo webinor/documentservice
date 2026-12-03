@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AbsenceRequestController;
+use App\Http\Controllers\AllowanceTypeController;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AttachmentTypeCategoryController;
 use App\Http\Controllers\AttachmentTypeController;
@@ -480,6 +481,8 @@ Route::post(
         );
     });
 
+    
+
     /*
 |--------------------------------------------------------------------------
 | SUPPLIER QUOTE SIGNATURE POSITIONS
@@ -538,6 +541,8 @@ Route::prefix('/{documentUuid}/supplier-quote-signature-positions')
         PurchaseReceiptController::class,
         'store',
     ]);
+
+
 
     Route::put('{document}/purchase-receipts/{receiptCode}/payment-schedules', [
         PurchaseReceiptController::class,
@@ -1059,6 +1064,23 @@ Route::get(
             MissionAllowanceController::class,
             "index",
         ]);
+
+   
+
+Route::post(
+    '/{documentIdentifier}/mission-allowances',
+    [MissionAllowanceController::class, 'store']
+);
+
+Route::put(
+    '/mission-allowances/{missionAllowance}',
+    [MissionAllowanceController::class, 'update']
+);
+
+Route::get(
+    '/mission-allowance-types',
+    [AllowanceTypeController::class, 'index']
+);
 
         Route::get("mission-expenses/categories-limits", [
             MissionExpenseController::class,

@@ -59,6 +59,9 @@ public function getSettlementAmount(
 ): float {
 
 
+
+//   throw new Exception($transaction_type_code);
+
  $purchaseOrder = $this->request_order;
 
     if (!$purchaseOrder) {
@@ -78,8 +81,13 @@ public function getSettlementAmount(
         ->whereHas('paymentTrigger', function ($query) {
             $query->where('is_initial_payment', true);
         })
+        ->wherePaidAmount(0)
         ->orderBy('sequence')
         ->first();
+
+//   throw new Exception(json_encode($schedule));
+
+    
 
     if (!$schedule) {
 

@@ -3,166 +3,334 @@
 namespace App\Services\Mission;
 
 use App\Models\Mission;
+use Exception;
+use Illuminate\Support\Collection;
 
 class MissionAllowanceService
 {
+    /**
+     * Retourne les indemnités d'une mission avec leurs montants.
+     *
+     * Priorité des données :
+     * 1. Valeurs enregistrées dans mission_allowances.
+     * 2. Valeurs conservées dans policy_snapshot.
+     * 3. Policy actuelle, pour les valeurs toujours absentes.
+     *
+     * Cette méthode est uniquement destinée à la lecture :
+     * elle ne modifie aucune donnée en base.
+     */
     public function calculate(Mission $mission): array
     {
         $allowances = $mission->allowances()
-            ->with('allowanceType')
-            ->orderBy('id', 'desc')
-            ->get();
+    ->with([
+        'allowanceType',
+        'policy',
+    ])
+    ->orderBy('id', 'desc')
+    ->get();
 
-         /**
-         * Mapping propre
+        /*
+         * Transformation des enregistrements en données exploitables
+         * par le frontend.
          */
-        // $items = $allowances->map(function ($item) {
+        $items = $allowances->map(function ($item) use ($mission) {
 
-        //     return [
-        //         'id' => $item->id,
-        //         'allowance_type_id' => $item->allowance_type_id,
-        //         'name' => optional($item->allowanceType)->name,
-        //         'code' => optional($item->allowanceType)->code,
-        //         'quantity' => $item->quantity,
-        //         'unit_amount' => (float) $item->unit_amount,
-        //         'total' => (float) $item->unit_amount * (int)$item->quantity, //(float) $item->total,
-        //         'currency' => $item->currency,
-        //         'status' => $item->status,
-        //         'calculation_stage' => $item->calculation_stage,
-        //         'approved_at' => $item->approved_at,
-        //         'paid_at' => $item->paid_at,
-        //         'created_at' => $item->created_at,
-        //     ];
-        // });
+            $values = $this->resolveAllowanceValues($item , $mission);
 
-        $items = $allowances->map(function ($item) {
+            // throw new Exception(json_encode($values), 1);
+            
 
-    $total = (float) $item->unit_amount * (int) $item->quantity;
+            $quantity = $values['quantity'];
+            $unitAmount = $values['unit_amount'];
+            $total = $values['total'];
 
-    return [
-        'id' => $item->id,
-        'allowance_type_id' => $item->allowance_type_id,
-        'name' => optional($item->allowanceType)->name,
-        'code' => optional($item->allowanceType)->code,
-        'quantity' => (int) $item->quantity,
-        'unit_amount' => (float) $item->unit_amount,
-        'total' => $total,
-        'currency' => $item->currency,
-        'status' => $item->status,
-        'calculation_stage' => $item->calculation_stage,
-        'approved_at' => $item->approved_at,
-        'paid_at' => $item->paid_at,
-        'is_estimated' => $item->calculation_stage === 'ESTIMATED',
-        'is_final' => $item->calculation_stage === 'FINAL',
-    ];
-});
+            /*
+             * Si le total historique n'existe pas, on le calcule
+             * à partir de la quantité et du tarif disponibles.
+             *
+             * On ne remplace jamais un total existant.
+             */
+            if ($total === null && $quantity !== null && $unitAmount !== null) {
+                $total = $quantity * $unitAmount;
+            }
 
-$allowancesByType = $items
-    ->groupBy('allowance_type_id')
-    ->map(function ($group) {
+            return [
+                'id' => $item->id,
+                'allowance_type_id' => $item->allowance_type_id,
 
-        return [
-            'allowance_type_id' => $group->first()['allowance_type_id'],
-            'name' => $group->first()['name'],
-            'total_estimated' => $group->where('is_estimated', true)->sum('total'),
-            'total_final' => $group->where('is_final', true)->sum('total'),
-            'variance' =>
-                $group->where('is_estimated', true)->sum('total')
-                - $group->where('is_final', true)->sum('total'),
-        ];
-    })
-    ->values();
+                'name' => optional($item->allowanceType)->name,
+                'code' => optional($item->allowanceType)->code,
 
-        /**
-         * =========================
-         * ESTIMATED (prévu)
-         * =========================
+                'quantity' => $quantity,
+                'unit_amount' => $unitAmount,
+                'total' => $total,
+
+                'currency' => $item->currency,
+                'status' => $item->status,
+
+                'calculation_stage' => $item->calculation_stage,
+
+                'approved_at' => $item->approved_at,
+                'paid_at' => $item->paid_at,
+
+                'is_estimated' => $item->calculation_stage === 'ESTIMATED',
+                'is_final' => $item->calculation_stage === 'FINAL',
+
+                // Indique si certaines valeurs restent à déterminer.
+                'is_complete' => (
+                    $quantity !== null &&
+                    $unitAmount !== null &&
+                    $total !== null
+                ),
+            ];
+        });
+
+        /*
+         * Regroupement par type d'indemnité.
          */
-        // $estimatedItems = $allowances
-        //     ->where('calculation_stage', 'ESTIMATED')
-        //     ->map(function ($item) {
+        $allowancesByType = $items
+            ->groupBy('allowance_type_id')
+            ->map(function (Collection $group) {
 
-        //         return [
-        //             'id' => $item->id,
-        //             'allowance_type_id' => $item->allowance_type_id,
-        //             'name' => optional($item->allowanceType)->name,
-        //             'code' => optional($item->allowanceType)->code,
-        //             'quantity' => $item->quantity,
-        //             'unit_amount' => (float) $item->unit_amount,
-        //             'total' => (float) $item->unit_amount * (int) $item->quantity,
-        //             'currency' => $item->currency,
-        //         ];
-        //     });
+                $estimatedTotal = $group
+                    ->where('is_estimated', true)
+                    ->sum(function ($item) {
+                        return $item['total'] ?? 0;
+                    });
+
+                $finalTotal = $group
+                    ->where('is_final', true)
+                    ->sum(function ($item) {
+                        return $item['total'] ?? 0;
+                    });
+
+                return [
+                    'allowance_type_id' => $group->first()['allowance_type_id'],
+                    'name' => $group->first()['name'],
+
+                    'total_estimated' => $estimatedTotal,
+                    'total_final' => $finalTotal,
+
+                    // Convention : prévisionnel - réel.
+                    'variance' => $estimatedTotal - $finalTotal,
+                ];
+            })
+            ->values();
+
+        /*
+         * Séparation des indemnités prévisionnelles et réelles.
+         */
         $estimatedItems = $items
-    ->where('calculation_stage', 'ESTIMATED')
-    ->values();
-
-        /**
-         * =========================
-         * FINAL (réel)
-         * =========================
-         */
-        // $finalItems = $allowances
-        //     ->where('calculation_stage', 'FINAL')
-        //     ->map(function ($item) {
-
-        //         return [
-        //             'id' => $item->id,
-        //             'allowance_type_id' => $item->allowance_type_id,
-        //             'name' => optional($item->allowanceType)->name,
-        //             'code' => optional($item->allowanceType)->code,
-        //             'quantity' => $item->quantity,
-        //             'unit_amount' => (float) $item->unit_amount,
-        //             'total' => (float) $item->unit_amount * (int) $item->quantity,
-        //             'currency' => $item->currency,
-        //             'status' => $item->status,
-        //             'approved_at' => $item->approved_at,
-        //             'paid_at' => $item->paid_at,
-        //         ];
-        //     });
+            ->where('calculation_stage', 'ESTIMATED')
+            ->values();
 
         $finalItems = $items
-    ->where('calculation_stage', 'FINAL')
-    ->values();
+            ->where('calculation_stage', 'FINAL')
+            ->values();
 
-
-        /**
-         * =========================
-         * Totaux
-         * =========================
+        /*
+         * Calcul des totaux.
          */
-        $totalEstimated = $estimatedItems->sum('total');
-        $totalFinal = $finalItems->sum('total');
+        $totalEstimated = $estimatedItems->sum(function ($item) {
+            return $item['total'] ?? 0;
+        });
 
-        $difference = $totalEstimated - $totalFinal ;
+        $totalFinal = $finalItems->sum(function ($item) {
+            return $item['total'] ?? 0;
+        });
+
+        $difference = $totalEstimated - $totalFinal;
 
         $variancePercentage = $totalEstimated > 0
-    ? ($difference / $totalEstimated) * 100
-    : 0;
+            ? ($difference / $totalEstimated) * 100
+            : 0;
 
         return [
-    'mission_id' => $mission->id,
+            'mission_id' => $mission->id,
 
-    // 🔹 FULL LIST
-    'items' => $items,
+            // Liste complète.
+            'items' => $items,
 
-    // 🔹 PREVISIONNEL
-    'estimatedItems' => $estimatedItems,
-    'total_estimated' => $totalEstimated,
+            // Prévisionnel.
+            'estimatedItems' => $estimatedItems,
+            'total_estimated' => $totalEstimated,
 
-    // 🔹 REEL
-    'finalItems' => $finalItems,
-    'total_final' => $totalFinal,
+            // Réel.
+            'finalItems' => $finalItems,
+            'total_final' => $totalFinal,
 
-    // 🔹 ECART
-    'difference' => $difference,
-    'variance_percentage' => round($variancePercentage, 2),
+            // Écart : prévisionnel - réel.
+            'difference' => $difference,
+            'variance_percentage' => round($variancePercentage, 2),
 
-    'allowances_by_type' => $allowancesByType,
+            'allowances_by_type' => $allowancesByType,
 
-    'summary' => [
-        'count' => $items->count(),
-    ]
-];
+            'summary' => [
+                'count' => $items->count(),
+                'incomplete_count' => $items->where('is_complete', false)->count(),
+            ],
+        ];
     }
+
+    /**
+     * Retourne le snapshot sous forme de tableau.
+     */
+    private function getPolicySnapshot($item): array
+{
+    return is_array($item->policy_snapshot)
+        ? $item->policy_snapshot
+        : [];
+}
+
+    /**
+     * Retourne la première valeur disponible.
+     *
+     * On vérifie strictement NULL :
+     * 0 est une valeur valide et ne doit pas être remplacé.
+     */
+    private function resolveValue($storedValue, $snapshotValue)
+    {
+        if ($storedValue !== null) {
+            return $storedValue;
+        }
+
+        if ($snapshotValue !== null) {
+            return $snapshotValue;
+        }
+
+        return null;
+    }
+
+    /**
+ * Résout une valeur en respectant l'ordre de priorité :
+ * 1. Valeur enregistrée dans mission_allowances.
+ * 2. Valeur historique dans policy_snapshot.
+ * 3. Valeur de la policy actuelle.
+ */
+private function resolveAllowanceValues(
+    $item,
+    Mission $mission
+): array {
+
+    $snapshot = $this->getPolicySnapshot($item);
+
+    /*
+     * Si le snapshot est absent, on utilise la policy
+     * actuellement référencée par l'enregistrement.
+     */
+    $policy = $item->policy;
+
+    $snapshotCalculation = data_get($snapshot, 'calculation', []);
+
+    /*
+     * Priorité :
+     * 1. Base de données.
+     * 2. Snapshot.
+     * 3. Policy référencée.
+     */
+
+    $quantity = $this->resolveValue(
+        $item->quantity,
+        data_get($snapshotCalculation, 'quantity')
+    );
+
+    $unitAmount = $this->resolveValue(
+        $item->unit_amount,
+        data_get($snapshotCalculation, 'unit_amount')
+    );
+
+    $total = $this->resolveValue(
+        $item->total,
+        data_get($snapshotCalculation, 'total')
+    );
+
+            // throw new Exception(json_encode($policy), 1);
+
+
+    /*
+     * Compléter les valeurs absentes à partir de la policy.
+     */
+    if (
+        $policy &&
+        (
+            $quantity === null ||
+            $unitAmount === null ||
+            $total === null
+        )
+    ) {
+        $calculator = new MissionAllowanceCalculator();
+
+
+
+        $calculation = $calculator->calculateDetails(
+            $mission,
+            [],
+            $policy
+        );
+
+            // throw new Exception(json_encode($calculation), 1);
+
+
+        if ($calculation) {
+
+            if ($quantity === null) {
+                $quantity = $calculation['quantity'];
+            }
+
+            if ($unitAmount === null) {
+                $unitAmount = $calculation['unit_amount'];
+            }
+
+            if ($total === null) {
+                $total = $calculation['total'];
+            }
+        }
+    }
+
+    return [
+        'quantity' => $quantity,
+        'unit_amount' => $unitAmount,
+        'total' => $total,
+    ];
+}
+
+    /**
+ * Enregistre une photographie de la policy appliquée.
+ *
+ * Les données calculées sont conservées pour éviter qu'une
+ * modification ultérieure de la policy altère l'historique.
+ */
+private function buildPolicySnapshot(
+    $policy,
+    $quantity,
+    $unitAmount,
+    $total
+): array {
+    return [
+        'policy_id' => $policy->id,
+
+        'policy' => [
+            'allowance_type_id' => $policy->allowance_type_id,
+            'scope' => $policy->scope,
+            'country_code' => $policy->country_code,
+            'employee_category_id' => $policy->employee_category_id,
+            'position_id' => $policy->position_id,
+
+            'calculation_type' => $policy->calculation_type,
+            'amount' => $policy->amount,
+            'percentage' => $policy->percentage,
+
+            'start_day' => $policy->start_day,
+            'end_day' => $policy->end_day,
+        ],
+
+        'calculation' => [
+            'quantity' => $quantity,
+            'unit_amount' => $unitAmount,
+            'total' => $total,
+        ],
+
+        'captured_at' => now()->toIso8601String(),
+    ];
+}
 }
