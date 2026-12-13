@@ -1072,8 +1072,14 @@ Route::post(
     [MissionAllowanceController::class, 'store']
 );
 
+Route::post(
+    '/mission-allowances/calculate',
+    [MissionAllowanceController::class, 'calculate']
+);
+
+
 Route::put(
-    '/mission-allowances/{missionAllowance}',
+    '/{document}/mission-allowances/{missionAllowance}',
     [MissionAllowanceController::class, 'update']
 );
 

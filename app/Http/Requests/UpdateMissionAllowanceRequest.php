@@ -13,7 +13,7 @@ class UpdateMissionAllowanceRequest extends FormRequest
      */
     public function authorize()
     {
-        return false;
+        return true;
     }
 
     /**
@@ -23,8 +23,12 @@ class UpdateMissionAllowanceRequest extends FormRequest
      */
     public function rules()
     {
-        return [
-            'quantity' => 'required|integer|min:0',
-        ];
+         return [
+                         
+          'quantity'    => 'required|integer|min:0',
+          'unit_amount' => 'required|numeric|min:0',
+          'total'       => 'required|numeric|min:0',       
+          
+        ];  
     }
 }

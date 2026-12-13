@@ -45,9 +45,18 @@ class MissionService implements DocumentTypeHandlerInterface
             );
 
             // throw new Exception(json_encode($expenses), 1);
-            
 
             $this->createExpenses($mission, $expenses);
+
+                // Indemnités
+            $allowances = $this->normalizeAllowances(
+                $payload['allowances'] ?? []
+            );
+
+            // throw new Exception(json_encode($allowances), 1);
+
+
+            $this->createAllowances($mission, $allowances);
         });
     }
 
@@ -83,8 +92,59 @@ class MissionService implements DocumentTypeHandlerInterface
 
                 $this->updateExpenses($mission, $expenses);
             }
+
+            // Indemnités
+        if (array_key_exists('allowances', $payload)) {
+
+            $allowances = $this->normalizeAllowances(
+                $payload['allowances']
+            );
+
+            $this->updateAllowances($mission, $allowances);
+        }
         });
     }
+
+
+    /**
+ * Mettre à jour les indemnités existantes ou créer les nouvelles.
+ */
+private function updateAllowances(
+    Mission $mission,
+    array $allowances
+): void {
+
+    foreach ($allowances as $allowance) {
+
+        if (!is_array($allowance)) {
+            continue;
+        }
+
+        $attributes = $this->getAllowanceAttributes($allowance);
+
+        $allowanceId = $allowance['id'] ?? null;
+
+        if (
+            $allowanceId !== null &&
+            is_numeric($allowanceId) &&
+            (int) $allowanceId > 0
+        ) {
+
+            $existingAllowance = $mission
+                ->mission_allowances()
+                ->where('id', $allowanceId)
+                ->first();
+
+            if ($existingAllowance) {
+                $existingAllowance->update($attributes);
+                continue;
+            }
+        }
+
+        // Nouvel enregistrement
+        $mission->mission_allowances()->create($attributes);
+    }
+}
 
     /**
      * Préparer les attributs de la mission.
@@ -166,6 +226,20 @@ class MissionService implements DocumentTypeHandlerInterface
     }
 
     /**
+ * Normaliser les indemnités reçues.
+ *
+ * Le frontend peut transmettre un tableau ou une chaîne JSON.
+ */
+private function normalizeAllowances($allowances): array
+{
+    if (is_string($allowances)) {
+        $allowances = json_decode($allowances, true);
+    }
+
+    return is_array($allowances) ? $allowances : [];
+}
+
+    /**
      * Créer les dépenses de la mission.
      */
     private function createExpenses(
@@ -183,6 +257,29 @@ class MissionService implements DocumentTypeHandlerInterface
             );
         }
     }
+
+    /**
+ * Créer les indemnités de la mission.
+ */
+private function createAllowances(
+    Mission $mission,
+    array $allowances
+): void {
+
+    foreach ($allowances as $allowance) {
+
+        if (!is_array($allowance)) {
+            continue;
+        }
+
+        // throw new Exception(json_encode($this->getAllowanceAttributes($allowance)), 1);
+        
+
+        $mission->allowances()->create(
+            $this->getAllowanceAttributes($allowance)
+        );
+    }
+}
 
     /**
      * Mettre à jour les dépenses existantes ou créer les nouvelles.
@@ -248,6 +345,31 @@ class MissionService implements DocumentTypeHandlerInterface
                 $expense['comment'] ?? null,
         ];
     }
+
+    /**
+ * Préparer les attributs d'une indemnité.
+ */
+private function getAllowanceAttributes(array $allowance): array
+{
+    return [
+        'allowance_type_id' =>  $allowance['allowance_type_id'] ?? null,
+
+        'calculation_stage' =>
+            $allowance['calculation_stage'] ?? 'ESTIMATED',
+
+        'quantity' =>
+            $allowance['quantity'] ?? 0,
+
+        'unit_amount' =>
+            $allowance['unit_amount'] ?? 0,
+
+        'total' =>
+            $allowance['total'] ?? 0,
+
+        'currency' =>
+            $allowance['currency'] ?? 'XAF',
+    ];
+}
 
     /**
      * Convertir une date en format Y-m-d.

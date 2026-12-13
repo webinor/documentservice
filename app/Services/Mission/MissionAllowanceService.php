@@ -3,8 +3,12 @@
 namespace App\Services\Mission;
 
 use App\Models\Mission;
+use App\Services\Mission\MissionAllowanceCalculator;
 use Exception;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class MissionAllowanceService
 {
@@ -19,8 +23,15 @@ class MissionAllowanceService
      * Cette méthode est uniquement destinée à la lecture :
      * elle ne modifie aucune donnée en base.
      */
-    public function calculate(Mission $mission): array
+    public function calculate(Mission $mission , int $employeeId): array
     {
+
+      /*
+     * Initialiser les indemnités réelles si elles n'existent pas.
+     */
+    $this->initializeFinalAllowances($mission);
+
+
         $allowances = $mission->allowances()
     ->with([
         'allowanceType',
@@ -33,9 +44,9 @@ class MissionAllowanceService
          * Transformation des enregistrements en données exploitables
          * par le frontend.
          */
-        $items = $allowances->map(function ($item) use ($mission) {
+        $items = $allowances->map(function ($item) use ($mission , $employeeId) {
 
-            $values = $this->resolveAllowanceValues($item , $mission);
+            $values = $this->resolveAllowanceValues($item , $mission , $employeeId);
 
             // throw new Exception(json_encode($values), 1);
             
@@ -172,6 +183,114 @@ class MissionAllowanceService
         ];
     }
 
+
+    /**
+ * Récupère les informations d'un employé depuis le User Service.
+ *
+ * @throws HttpException
+ */
+public function getEmployee(int $employeeId, ?string $token): array
+{
+    $userServiceUrl = config('services.user_service.base_url');
+
+    try {
+        $response = Http::withToken($token)
+            ->acceptJson()
+            ->timeout(5)
+            ->get("$userServiceUrl/employees/{$employeeId}");
+
+        if (!$response->successful()) {
+            Log::warning('User service failed', [
+                'status' => $response->status(),
+                'body' => $response->body(),
+                'employee_id' => $employeeId,
+            ]);
+
+            throw new HttpException(
+                502,
+                'Impossible de récupérer les informations de l’employé.'
+            );
+        }
+
+        $employee = $response->json('employee') ?? [];
+
+        if (empty($employee)) {
+            Log::warning('Employee not found in user service', [
+                'employee_id' => $employeeId,
+            ]);
+
+            throw new HttpException(
+                404,
+                'Les informations de l’employé sont introuvables.'
+            );
+        }
+
+        return $employee;
+
+    } catch (HttpException $e) {
+        throw $e;
+
+    } catch (\Throwable $e) {
+        Log::error('User service connection error', [
+            'employee_id' => $employeeId,
+            'error' => $e->getMessage(),
+        ]);
+
+        throw new HttpException(
+            502,
+            'Le service utilisateur est temporairement indisponible.'
+        );
+    }
+}
+
+    /**
+ * Initialise les indemnités réelles à partir des indemnités prévisionnelles.
+ *
+ * Cette initialisation est effectuée uniquement lorsqu'aucune indemnité
+ * FINAL n'existe pour la mission.
+ *
+ * Les quantités et montants restent volontairement à NULL.
+ */
+private function initializeFinalAllowances(Mission $mission): void
+{
+    $estimatedAllowances = $mission->allowances()
+        ->where('calculation_stage', 'ESTIMATED')
+        ->get();
+
+    if ($estimatedAllowances->isEmpty()) {
+        return;
+    }
+
+    $finalExists = $mission->allowances()
+        ->where('calculation_stage', 'FINAL')
+        ->exists();
+
+    // Ne rien créer si des indemnités réelles existent déjà.
+    if ($finalExists) {
+        return;
+    }
+
+    foreach ($estimatedAllowances as $estimated) {
+
+        $mission->allowances()->create([
+            'allowance_type_id' => $estimated->allowance_type_id,
+
+            'calculation_stage' => 'FINAL',
+
+            'quantity' => null,
+            'unit_amount' => null,
+            'total' => null,
+
+            'currency' => $estimated->currency,
+            'status' => $estimated->status,
+
+            'policy_id' => $estimated->policy_id,
+            'policy_snapshot' => $estimated->policy_snapshot,
+            'metadata' => $estimated->metadata,
+        ]);
+    }
+}
+
     /**
      * Retourne le snapshot sous forme de tableau.
      */
@@ -209,7 +328,8 @@ class MissionAllowanceService
  */
 private function resolveAllowanceValues(
     $item,
-    Mission $mission
+    Mission $mission,
+    int $employeeId
 ): array {
 
     $snapshot = $this->getPolicySnapshot($item);
@@ -219,6 +339,9 @@ private function resolveAllowanceValues(
      * actuellement référencée par l'enregistrement.
      */
     $policy = $item->policy;
+
+        // throw new Exception(json_encode($item), 1);
+
 
     $snapshotCalculation = data_get($snapshot, 'calculation', []);
 
@@ -258,13 +381,20 @@ private function resolveAllowanceValues(
             $total === null
         )
     ) {
+
+
+    $userData = $this->getEmployee($employeeId, request()->bearerToken());
+
         $calculator = new MissionAllowanceCalculator();
 
-
+        
 
         $calculation = $calculator->calculateDetails(
-            $mission,
-            [],
+            $mission['departure_date'],
+            $mission['return_date'],
+            $mission['scope'],
+            $userData,
+            $item->allowance_type_id,
             $policy
         );
 

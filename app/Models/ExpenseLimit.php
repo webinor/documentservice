@@ -10,6 +10,10 @@ class ExpenseLimit extends Model
 {
     use HasFactory;
 
+    protected $casts = [
+        'amount' => 'integer'
+    ];
+
     /**
      * Get the expense_category that owns the ExpenseLimit
      *

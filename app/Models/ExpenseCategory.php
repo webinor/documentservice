@@ -13,4 +13,5 @@ class ExpenseCategory extends Model
 {
     return $this->hasOne(ExpenseCategoryRule::class);
 }
+
 }

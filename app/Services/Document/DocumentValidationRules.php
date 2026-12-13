@@ -86,116 +86,144 @@ class DocumentValidationRules
              * DEMANDE D'ACHAT
              */
             'achat' => [
-                // 'titre' => 'required|string',
-                'description' => 'nullable|string',
-                
-                'category' => [
-                    'nullable',
-                    // 'string',
-                    Rule::in([
-                        'IT_EQUIPMENT',
-                        'SOFTWARE',
-                        'OFFICE_SUPPLY',
-                        'FURNITURE',
-                        'VEHICLE',
-                        'TELECOM',
-                        'SERVICE',
-                        'OTHER',
-                    ]),
-                ],
+                                    // 'titre' => 'required|string',
+                                    'description' => 'nullable|string',
+                                    
+                                    'category' => [
+                                        'nullable',
+                                        // 'string',
+                                        Rule::in([
+                                            'IT_EQUIPMENT',
+                                            'SOFTWARE',
+                                            'OFFICE_SUPPLY',
+                                            'FURNITURE',
+                                            'VEHICLE',
+                                            'TELECOM',
+                                            'SERVICE',
+                                            'OTHER',
+                                        ]),
+                                    ],
 
-                'type' => [
-    'sometimes',
-    'required',
-    'in:INTERNAL,EXTERNAL',
-],
+                                    'type' => [
+                        'sometimes',
+                        'required',
+                        'in:INTERNAL,EXTERNAL',
+                    ],
 
-                'destination_service_id' => 'nullable|numeric',
+                                    'destination_service_id' => 'nullable|numeric',
 
-                'priority' => [
-                    'nullable',
-                    'string',
-                    Rule::in([
-                        'LOW',
-                        'MEDIUM',
-                        'HIGH',
-                        'CRITICAL',
-                    ]),
-                ],
+                                    'priority' => [
+                                        'nullable',
+                                        'string',
+                                        Rule::in([
+                                            'LOW',
+                                            'MEDIUM',
+                                            'HIGH',
+                                            'CRITICAL',
+                                        ]),
+                                    ],
 
-                'libelles' => 'required|array|min:1',
-                
-                'libelles.*.libelle' => 'required|string',
-                'libelles.*.quantite' => 'required|numeric|min:1',
-                'libelles.*.montant' => 'sometimes|numeric|min:1',
-                'libelles.*.specification' => 'nullable|string',
+                                    'libelles' => 'required|array|min:1',
+                                    
+                                    'libelles.*.libelle' => 'required|string',
+                                    'libelles.*.quantite' => 'required|numeric|min:1',
+                                    'libelles.*.montant' => 'sometimes|numeric|min:1',
+                                    'libelles.*.specification' => 'nullable|string',
 
-                'attachments' => 'nullable',
+                                    'attachments' => 'nullable',
             ],
 
             /*
  * MISSION
  */
 'mission' => [
-    'destination' => 'required|string',
-    
-    'scope' => [
-        'required',
-        Rule::in([
-            'LOCAL',
-            'NATIONAL',
-            'INTERNATIONAL',
-        ]),
-    ],
+                        
+                        'destination' => 'required|string',
+                        
+                        'scope' => [
+                            'required',
+                            Rule::in([
+                                'LOCAL',
+                                'NATIONAL',
+                                'INTERNATIONAL',
+                            ]),
+                        ],
 
-    'beneficiaire' => 'required|numeric',
+                        'beneficiaire' => 'required|numeric',
 
-    'autre_beneficiaire' => 'nullable|numeric',
+                        'autre_beneficiaire' => 'nullable|numeric',
 
-    'actor_type' => [
-        'required',
-        Rule::in([
-            'me',
-            'other',
-        ]),
-    ],
+                        'actor_type' => [
+                            'required',
+                            Rule::in([
+                                'me',
+                                'other',
+                            ]),
+                        ],
 
-    'actor_collaborator' => 'nullable|numeric',
+                        'actor_collaborator' => 'nullable|numeric',
 
-    /*
-     * Dépenses prévisionnelles
-     */
-    'expenses' => 'required|array|min:1',
+                        /*
+                        * Dépenses prévisionnelles
+                        */
+                        'expenses' => 'required|array|min:1',
 
-    'expenses.*.expense_category_id' => 'required|exists:expense_categories,id',
+                        'expenses.*.expense_category_id' => 'required|exists:expense_categories,id',
 
-    'expenses.*.amount' => 'required|numeric|min:0',
+                        'expenses.*.amount' => 'required|numeric|min:0',
 
-    'expenses.*.comment' => 'nullable|string',
+                        'expenses.*.comment' => 'nullable|string',
 
-    'expenses.*.type' => [
-        'required',
-        Rule::in([
-            'PREVISIONNELLE',
-        ]),
-    ],
+                        'expenses.*.type' => [
+                            'required',
+                            Rule::in([
+                                'PREVISIONNELLE',
+                            ]),
+                        ],
 
-    'expenses.*.planned_quantity' => 'nullable|numeric|min:1',
+                        'expenses.*.planned_quantity' => 'nullable|numeric|min:1',
 
-    /*
-     * Dates et heures prévisionnelles
-     */
-    'departure_date_base_planned' => 'required|date',
-    'departure_time_base_planned' => 'required|date_format:H:i',
 
-    'arrival_date_site_planned' => 'required|date',
-    'arrival_time_site_planned' => 'required|date_format:H:i',
+                        /*
+                        * Indemnités prévisionnelles
+                        */
+                        'allowances' => 'required|array|min:1',
 
-    'departure_date_site_planned' => 'required|date',
-    'departure_time_site_planned' => 'required|date_format:H:i',
+                        'allowances.*.allowance_type_id' => [
+                            'required',
+                            'exists:allowance_types,id',
+                        ],
 
-    'arrival_date_base_planned' => 'required|date',
-    'arrival_time_base_planned' => 'required|date_format:H:i',
+                        'allowances.*.calculation_stage' => [
+                            'required',
+                            Rule::in([
+                                'ESTIMATED',
+                            ]),
+                        ],
+
+                        'allowances.*.quantity' => 'required|numeric|min:0',
+
+                        'allowances.*.unit_amount' => 'required|numeric|min:0',
+
+                        'allowances.*.total' => 'required|numeric|min:0',
+
+                        'allowances.*.currency' => 'nullable|string|max:10',
+
+
+                        /*
+                        * Dates et heures prévisionnelles
+                        */
+                        'departure_date_base_planned' => 'required|date',
+                        'departure_time_base_planned' => 'required|date_format:H:i',
+
+                        'arrival_date_site_planned' => 'required|date',
+                        'arrival_time_site_planned' => 'required|date_format:H:i',
+
+                        'departure_date_site_planned' => 'required|date',
+                        'departure_time_site_planned' => 'required|date_format:H:i',
+
+                        'arrival_date_base_planned' => 'required|date',
+                        'arrival_time_base_planned' => 'required|date_format:H:i',
 ],
         ];
 

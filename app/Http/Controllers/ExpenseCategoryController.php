@@ -15,7 +15,8 @@ class ExpenseCategoryController extends Controller
      */
     public function index()
     {
-        $categories = ExpenseCategory::select('id', 'name')
+        $categories = ExpenseCategory::select('id', 'name' , 'justification_policy' )
+            // ->with()
             // ->whereHas('rule')
             ->orderBy('name')
             ->get();

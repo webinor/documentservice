@@ -6,22 +6,36 @@ use App\Models\MissionPolicy;
 
 class PolicyMatcherService
 {
-    public function match($mission, $employee)
-    {
+    public function match(
+        array $employee,
+        string $scope,
+        int $allowanceTypeId
+    ) {
+        $categoryId = data_get($employee, 'category_id');
+
+        $positionId = data_get(
+            $employee,
+            'organization.position.position_id'
+        );
+
         return MissionPolicy::query()
             ->where('is_active', true)
-            ->where(function ($q) use ($employee) {
+            ->where('allowance_type_id', $allowanceTypeId)
+            ->where(function ($q) use ($categoryId) {
+                $q->whereNull('employee_category_id');
 
-                $q->whereNull('employee_category_id')
-                  ->orWhere('employee_category_id', $employee['employee']['category_id']);
+                if ($categoryId !== null) {
+                    $q->orWhere('employee_category_id', $categoryId);
+                }
             })
-            ->where(function ($q) use ($employee) {
+              // ->where(function ($q) use ($positionId) {
+            //     $q->whereNull('position_id');
 
-                $q->whereNull('position_id')
-                  ->orWhere('position_id', $employee['organization']['position_id']);
-            })
-            // ->where('scope', $mission->scope)
-            ->where('scope', 'NATIONAL')
+            //     if ($positionId !== null) {
+            //         $q->orWhere('position_id', $positionId);
+            //     }
+            // })
+            ->where('scope', $scope)
             ->get();
     }
 }

@@ -2,42 +2,29 @@
 
 namespace App\Services\Mission;
 
-use App\Models\Mission;
 use App\Models\MissionPolicy;
 use Carbon\Carbon;
 
 class MissionAllowanceCalculator
 {
     /**
-     * Compatibilité avec les anciens appels.
+     * Calcule une indemnité pour un type donné.
      *
-     * Retourne uniquement le montant total.
-     */
-    public function calculate(Mission $mission, array $employee)
-    {
-        $result = $this->calculateDetails(
-            $mission,
-            $employee,
-            null,
-            'ESTIMATED'
-        );
-
-        return $result ? $result['total'] : 0;
-    }
-
-    /**
-     * Calcule une indemnité et retourne les informations
-     * nécessaires à sa traçabilité.
-     *
-     * @param Mission $mission
+     * @param string|null $departureDate
+     * @param string|null $returnDate
+     * @param string $scope
      * @param array $employee
-     * @param MissionPolicy|null $policy
-     * @param string $stage ESTIMATED ou FINAL
+     * @param int $allowanceTypeId
+     * @param string $stage
+     *
+     * @return array|null
      */
     public function calculateDetails(
-        Mission $mission,
+        ?string $departureDate,
+        ?string $returnDate,
+        string $scope,
         array $employee,
-        MissionPolicy $policy = null,
+        int $allowanceTypeId,
         string $stage = 'ESTIMATED'
     ) {
         /*
@@ -50,18 +37,20 @@ class MissionAllowanceCalculator
         }
 
         /*
-         * Si aucune policy n'est fournie,
-         * rechercher celle qui correspond à la mission et au collaborateur.
+         * Recherche des policies applicables à l'employé
+         * et au type d'indemnité demandé.
          */
-        if (!$policy) {
-            $matcher = new PolicyMatcherService();
-            $resolver = new PolicyResolver();
+        $matcher = new PolicyMatcherService();
+        $resolver = new PolicyResolver();
 
-            $policies = $matcher->match($mission, $employee);
+        $policies = $matcher->match($employee, $scope , $allowanceTypeId);
 
-            $policy = $resolver->resolve($policies);
-        }
 
+        $policy = $resolver->resolve($policies);
+
+        /*
+         * Aucune policy applicable.
+         */
         if (!$policy) {
             return null;
         }
@@ -74,26 +63,22 @@ class MissionAllowanceCalculator
          * ==========================================
          * PER DAY
          * ==========================================
-         *
-         * ESTIMATED : dates prévisionnelles.
-         * FINAL     : dates réelles.
          */
         if ($policy->calculation_type === 'PER_DAY') {
-
             $quantity = $this->calculateBillableDays(
-                $mission,
-                $policy,
-                $stage
+                $departureDate,
+                $returnDate,
+                $policy
             );
 
             /*
-             * Les dates réelles peuvent ne pas être encore renseignées.
-             * Dans ce cas, aucun montant FINAL ne doit être inventé.
+             * Les dates nécessaires ne sont pas disponibles.
              */
             if ($quantity === null) {
                 return [
-                    'policy' => $policy,
                     'policy_id' => $policy->id,
+                    'allowance_type_id' => $allowanceTypeId,
+                    'calculation_type' => $policy->calculation_type,
                     'quantity' => null,
                     'unit_amount' => (float) $policy->amount,
                     'total' => null,
@@ -101,7 +86,6 @@ class MissionAllowanceCalculator
             }
 
             $unitAmount = (float) $policy->amount;
-
             $total = $quantity * $unitAmount;
         }
 
@@ -111,11 +95,8 @@ class MissionAllowanceCalculator
          * ==========================================
          */
         elseif ($policy->calculation_type === 'FIXED') {
-
             $quantity = 1;
-
             $unitAmount = (float) $policy->amount;
-
             $total = $unitAmount;
         }
 
@@ -125,24 +106,30 @@ class MissionAllowanceCalculator
          * ==========================================
          */
         elseif ($policy->calculation_type === 'PERCENTAGE') {
-
             $quantity = 1;
-
-            /*
-             * Un pourcentage n'a pas de tarif unitaire fixe.
-             */
             $unitAmount = null;
 
-            $baseAmount = (float) $mission->estimated_budget;
+            /*
+             * À remplacer par la véritable base de calcul
+             * lorsque celle-ci sera définie.
+             */
+            $baseAmount = 0;
 
             $total = $baseAmount * (
                 (float) $policy->percentage / 100
             );
         }
 
+        else {
+            throw new \InvalidArgumentException(
+                "Type de calcul d'indemnité non supporté : {$policy->calculation_type}"
+            );
+        }
+
         return [
-            'policy' => $policy,
             'policy_id' => $policy->id,
+            'allowance_type_id' => $allowanceTypeId,
+            'calculation_type' => $policy->calculation_type,
             'quantity' => $quantity,
             'unit_amount' => $unitAmount,
             'total' => round($total, 2),
@@ -153,63 +140,31 @@ class MissionAllowanceCalculator
      * Calcule le nombre de jours indemnisables.
      *
      * Les limites start_day et end_day sont inclusives.
-     *
-     * Exemple :
-     * durée = 5 jours
-     * start_day = 2
-     * end_day = 4
-     * résultat = 3 jours.
      */
     private function calculateBillableDays(
-        Mission $mission,
-        MissionPolicy $policy,
-        string $stage
+        ?string $departureDate,
+        ?string $returnDate,
+        MissionPolicy $policy
     ): ?int {
-
-        /*
-         * Sélection des dates selon l'étape.
-         */
-        if ($stage === 'ESTIMATED') {
-
-            $departureDate = $mission->departure_date_base_planned;
-            $returnDate = $mission->arrival_date_base_planned;
-
-        } else {
-
-            $departureDate = $mission->departure_date_base_actual;
-            $returnDate = $mission->arrival_date_base_actual;
-        }
-
-        /*
-         * Les deux dates sont obligatoires.
-         */
         if (!$departureDate || !$returnDate) {
             return null;
         }
 
         $departure = Carbon::parse($departureDate)->startOfDay();
-
         $return = Carbon::parse($returnDate)->startOfDay();
 
-        /*
-         * Une date de retour antérieure au départ
-         * indique une période invalide.
-         */
         if ($return->lt($departure)) {
             return null;
         }
 
         /*
-         * Nombre de jours calendaires, premier et dernier
-         * jours inclus.
+         * Nombre de jours calendaires,
+         * premier et dernier jours inclus.
          */
         $duration = $departure->diffInDays($return) + 1;
 
         /*
          * Application des limites de la policy.
-         *
-         * Si start_day est NULL, on commence au jour 1.
-         * Si end_day est NULL, on termine au dernier jour.
          */
         $startDay = $policy->start_day !== null
             ? max(1, (int) $policy->start_day)
@@ -219,9 +174,6 @@ class MissionAllowanceCalculator
             ? min($duration, (int) $policy->end_day)
             : $duration;
 
-        /*
-         * Nombre de jours compris entre les deux limites.
-         */
         if ($endDay < $startDay) {
             return 0;
         }

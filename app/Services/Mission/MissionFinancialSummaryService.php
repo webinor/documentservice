@@ -72,6 +72,10 @@ class MissionFinancialSummaryService
         $allowances = app(MissionAllowanceService::class)->calculate($mission);
 
         $totalAllowances = $allowances["total_final"];
+
+        $totalAllowancesEstimated = $allowances["total_estimated"];
+        $totalAllowancesActual = $allowances["total_final"];
+
         // $totalAllowances =0;//  $this->fetchAllowances($documentId);
 
         /**
@@ -138,10 +142,17 @@ $regularizationCompleted = !$hasFinancialMovement || ( $initialPaymentCompleted 
             "total_prevu" => $totalPrevu,
             "total_reel" => $totalReel,
             "total_allowances" => $totalAllowances,
+
+            "total_allowances_estimated" => $totalAllowancesEstimated,
+            "total_allowances_actual" => $totalAllowancesActual,
+
+
             "total_advance" => $totalAdvance,
             "total_regulation" => $totalRegulation,
             "final_balance" => $finalBalance,
             "settlement_status" => $settlementStatus,
+
+      
 
 
               'has_refund' => $totalRefund > 0,
@@ -151,6 +162,10 @@ $regularizationCompleted = !$hasFinancialMovement || ( $initialPaymentCompleted 
     "financial_movement_completed" => $financialMovementCompleted,
     // "settlement_status" => $this->resolveStatus($finalBalance),
     "regularization_completed" => $regularizationCompleted,
+
+            "calculated_expenses" => $expenses,
+
+
         ];
     }
 

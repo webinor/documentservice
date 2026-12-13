@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class MissionAllowanceController extends Controller
 {
@@ -63,7 +64,7 @@ class MissionAllowanceController extends Controller
                 [
                     "success" => true,
                 ],
-                $service->calculate($mission)
+                $service->calculate($mission , $document->actor_id)
             )
         );
 
@@ -146,46 +147,161 @@ class MissionAllowanceController extends Controller
         ]);
     }
 
-    public function calculate(Request $request, Document $document)
-    {
-        $token = $request->bearerToken();
-        $userServiceUrl = config("services.user_service.base_url");
 
-        $document->load(["mission"]);
+  
 
-        $userData = [];
+public function calculate(Request $request, MissionAllowanceService $service)
+{
+    $data = $request->validate([
+        'departure_date'       => 'required|date',
+        'return_date'          => 'required|date|after_or_equal:departure_date',
+        'scope'                => 'required|string',
+        'employee_id'          => 'required|integer',
+        'allowance_type_ids'   => 'required|array|min:1',
+        'allowance_type_ids.*' => 'required|integer|distinct|exists:allowance_types,id',
+        'calculation_stage'    => 'required|in:ESTIMATED,FINAL',
+    ]);
 
-        $mission = $document->mission;
+    $token = $request->bearerToken();
+    $userServiceUrl = config('services.user_service.base_url');
 
-        $userResponse = Http::withToken($token)
-            ->acceptJson()
-            ->timeout(5)
-            ->get("$userServiceUrl/employees/{$mission->actor_id}");
+    /*
+     * Récupération des informations de l'employé.
+     */
+    // try {
+    //     $userResponse = Http::withToken($token)
+    //         ->acceptJson()
+    //         ->timeout(5)
+    //         ->get("$userServiceUrl/employees/{$data['employee_id']}");
 
-        if ($userResponse->ok()) {
-            $userData = $userResponse["employee"];
+    //     if (!$userResponse->successful()) {
+    //         Log::warning('User service failed', [
+    //             'status' => $userResponse->status(),
+    //             'body' => $userResponse->body(),
+    //             'employee_id' => $data['employee_id'],
+    //         ]);
 
-            // Attachement sans persistance DB
-        } else {
-            // log silencieux (important en prod)
-            Log::warning("User service failed", [
-                "status" => $userResponse->status(),
-                "body" => $userResponse->body(),
-            ]);
-        }
+    //         return response()->json([
+    //             'success' => false,
+    //             'message' => 'Impossible de récupérer les informations de l’employé.',
+    //         ], 502);
+    //     }
 
-        $policies = MissionPolicy::where("is_active", true)->get();
+    //     $userData = $userResponse->json('employee') ?? [];
 
-        $allowances = $this->mission_allowance_calculator->calculate(
-            $mission,
-            $userData
+    //     if (empty($userData)) {
+    //         return response()->json([
+    //             'success' => false,
+    //             'message' => 'Les informations de l’employé sont introuvables.',
+    //         ], 404);
+    //     }
+    // } catch (\Throwable $e) {
+    //     Log::error('User service connection error', [
+    //         'employee_id' => $data['employee_id'],
+    //         'error' => $e->getMessage(),
+    //     ]);
+
+    //     return response()->json([
+    //         'success' => false,
+    //         'message' => 'Le service utilisateur est temporairement indisponible.',
+    //     ], 502);
+    // }
+    /*
+ * Récupération des informations de l'employé.
+ */
+try {
+    $userData = $service->getEmployee(
+        (int) $data['employee_id'],
+        $request->bearerToken()
+    );
+
+} catch (HttpException $e) {
+    return response()->json([
+        'success' => false,
+        'message' => $e->getMessage(),
+    ], $e->getStatusCode());
+}
+
+    /*
+     * Calcul de chaque type d'indemnité.
+     */
+    $allowances = [];
+
+    foreach ($data['allowance_type_ids'] as $allowanceTypeId) {
+        $calculation = $this->mission_allowance_calculator->calculateDetails(
+            $data['departure_date'],
+            $data['return_date'],
+            $data['scope'],
+            $userData,
+            (int) $allowanceTypeId,
+            $data['calculation_stage']
         );
 
-        return response()->json([
-            "success" => true,
-            "allowances" => $allowances,
+        $allowances[] = [
+            'allowance_type_id' => (int) $allowanceTypeId,
+            'calculation_stage' => $data['calculation_stage'],
+            'calculation' => $calculation,
+        ];
+    }
+
+    return response()->json([
+        'success' => true,
+        'data' => [
+        'employee_id' => (int) $data['employee_id'],
+        'departure_date' => $data['departure_date'],
+        'return_date' => $data['return_date'],
+        'scope' => $data['scope'],
+        'allowances' => $allowances,]
+    ]);
+}
+
+  public function Oldcalculate(Request $request, Document $document)
+{
+    $token = $request->bearerToken();
+    $userServiceUrl = config("services.user_service.base_url");
+
+   $data = $request->validate([
+    "departure_date"     => "required|date",
+    "return_date"        => "required|date|after_or_equal:departure_date",
+    "scope"              => "required|string",
+    "employee_id"        => "required|numeric",
+    "allowance_type_ids" => "required|array|min:1",
+    "allowance_type_ids.*" => "required|integer|exists:allowance_types,id",
+    "calculation_stage"  => "required|in:ESTIMATED,FINAL",
+]);
+
+    // Récupération des informations de l'employé.
+    $userData = [];
+
+    $userResponse = Http::withToken($token)
+        ->acceptJson()
+        ->timeout(5)
+        ->get("$userServiceUrl/employees/{$data['employee_id']}");
+
+    if ($userResponse->ok()) {
+        $userData = $userResponse->json("employee") ?? [];
+        // return
+    } else {
+        Log::warning("User service failed", [
+            "status" => $userResponse->status(),
+            "body" => $userResponse->body(),
         ]);
     }
+
+
+    // Calcul avec les dates directement fournies.
+    // $allowances = $this->mission_allowance_calculator->calculate(
+    //     $data['departure_date'],
+    //     $data['return_date'],
+    //     $data['scope'],
+    //     $userData
+    // );
+
+    return response()->json([
+        "success" => true,
+        "allowances" => []//$allowances,
+    ]);
+}
 
     /**
      * Show the form for creating a new resource.
@@ -325,7 +441,7 @@ public function store(
                 'success' => true,
                 'message' => 'Les indemnités réelles ont été enregistrées.',
             ],
-            $service->calculate($mission->fresh())
+            $service->calculate($mission->fresh() , $document->actor_id)
         ));
 
     } catch (ValidationException $exception) {
@@ -351,8 +467,21 @@ public function store(
  */
 public function update(
     UpdateMissionAllowanceRequest $request,
+    DocumentService $documentService,
+    string $documentIdentifier,
     MissionAllowance $missionAllowance
 ) {
+
+  $document = $documentService->getDoc($documentIdentifier);
+        $document->load("mission");
+
+if ((int) $missionAllowance->mission_id !== (int) $document->mission->id) {
+    return response()->json([
+        'success' => false,
+        'message' => 'Cette indemnité n’appartient pas à ce document.',
+    ], 404);
+}
+
     if ($missionAllowance->calculation_stage !== 'FINAL') {
         return response()->json([
             'success' => false,
@@ -377,6 +506,9 @@ public function update(
     $data = $request->validated();
 
     $missionAllowance->quantity = (int) $data['quantity'];
+    $missionAllowance->unit_amount = (int) $data['unit_amount'];
+
+    
 
     $missionAllowance->total = round(
         (float) $missionAllowance->unit_amount

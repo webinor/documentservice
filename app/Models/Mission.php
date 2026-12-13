@@ -231,7 +231,7 @@ class Mission extends Model implements PayableDocumentInterface
 
             break;
 
-        case 'MISSION_SETTLEMENT':
+        case 'MISSION_EXPENSE_SETTLEMENT':
 
         
 

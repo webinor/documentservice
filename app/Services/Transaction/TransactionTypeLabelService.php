@@ -10,8 +10,8 @@ class TransactionTypeLabelService
         'MISSION_EXPENSE_ADVANCE'
             => 'Avance sur frais de mission',
 
-        'MISSION_SETTLEMENT'
-            => 'Régularisation mission',
+        'MISSION_EXPENSE_SETTLEMENT'
+            => 'Régularisation de la mission',
 
         'MISSION_REIMBURSEMENT'
             => 'Remboursement frais mission',
