@@ -96,7 +96,7 @@ class ExpenseLimitSeeder extends Seeder
             $this->createLimit(
                 $expenseCategories['HOTEL']->id ?? null,
                 $employeeCategoryId,
-                'SHORT',
+                'NATIONAL',
                 $hotelAmount,
                 $now
             );
@@ -110,7 +110,7 @@ class ExpenseLimitSeeder extends Seeder
             $this->createLimit(
                 $expenseCategories['BREAKFAST']->id ?? null,
                 $employeeCategoryId,
-                'SHORT',
+                'NATIONAL',
                 5000,
                 $now
             );
@@ -124,7 +124,7 @@ class ExpenseLimitSeeder extends Seeder
             $this->createLimit(
                 $expenseCategories['LUNCH']->id ?? null,
                 $employeeCategoryId,
-                'SHORT',
+                'NATIONAL',
                 10000,
                 $now
             );
@@ -138,7 +138,7 @@ class ExpenseLimitSeeder extends Seeder
             $this->createLimit(
                 $expenseCategories['DINNER']->id ?? null,
                 $employeeCategoryId,
-                'SHORT',
+                'NATIONAL',
                 10000,
                 $now
             );
@@ -152,7 +152,7 @@ class ExpenseLimitSeeder extends Seeder
             $this->createLimit(
                 $expenseCategories['TAXI']->id ?? null,
                 $employeeCategoryId,
-                'SHORT',
+                'NATIONAL',
                 15000,
                 $now
             );
@@ -170,7 +170,7 @@ class ExpenseLimitSeeder extends Seeder
     private function createLimit(
         $expenseCategoryId,
         $employeeCategoryId,
-        $missionType,
+        $scope,
         $amount,
         $now
     ) {
@@ -186,7 +186,7 @@ class ExpenseLimitSeeder extends Seeder
 
                 'employee_category_id' => $employeeCategoryId,
 
-                'mission_type' => $missionType,
+                'scope' => $scope,
             ],
 
             [
