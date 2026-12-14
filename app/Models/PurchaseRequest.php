@@ -101,7 +101,7 @@ public function getSettlementAmount(
        
     $selectedSupplierQuote = $this->selectedSupplierQuote;
 
-    return $selectedSupplierQuote->amount / 10;
+    return $selectedSupplierQuote->amount;
 
     return 0;
 
