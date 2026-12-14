@@ -66,6 +66,10 @@ public function getSettlementAmount(
 
     if (!$purchaseOrder) {
 
+        return (float) $this->purchase_request_items()
+            ->selectRaw('COALESCE(SUM(approved_quantity * approved_amount), 0) as total')
+            ->value('total');
+
     return 0;
     
         throw new Exception(
