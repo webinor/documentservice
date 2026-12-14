@@ -92,7 +92,6 @@ return new class extends Migration
             {
                 "min_budget": 1000000,
                 "requires_approval": "DG",
-                "mission_type": "AUDIT"
             }
             */
 

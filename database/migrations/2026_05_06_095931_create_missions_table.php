@@ -36,8 +36,8 @@ class CreateMissionsTable extends Migration
             $table->string('status')->default('DRAFT');
             // DRAFT | IN_VALIDATION | VALIDATED | IN_PROGRESS | RETURNED | CLOSED | REJECTED
 
-            // 🧠 type mission
-            $table->enum('mission_type', ['SHORT', 'LONG'])->default('SHORT');
+            // 🧠 portee
+            $table->enum('scope', ['LOCAL', 'NATIONAL' , 'INTERNATIONAL'])->default('NATIONAL');
 
             // 🧾 meta workflow
             $table->json('meta')->nullable();

@@ -20,8 +20,8 @@ class CreateExpenseLimitsTable extends Migration
                 ->constrained('expense_categories')
                 ->onDelete('cascade');
 
-            $table->string('mission_type'); 
-            // SHORT | LONG
+            $table->string('scope'); 
+            // LOCAL | NATIONAL | INTERNATIONAL
 
             $table->decimal('amount', 12, 2);
 

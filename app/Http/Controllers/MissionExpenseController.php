@@ -97,7 +97,9 @@ class MissionExpenseController extends Controller
     public function categoriesLimits(Request $request , UserServiceClient $userServiceClient)
     {
         try {
+            // return
             $employeeId = $request->employee_id;
+            $scope = $request->scope;
 
          
 
@@ -116,8 +118,10 @@ $employeeCategoryId = $employee['category_id'];//['id'];
                     $q->where(
                         "employee_category_id",
                         $employeeCategoryId
-                    )->orWhereNull("employee_category_id");
+                    )
+                    ->orWhereNull("employee_category_id");
                 })
+                ->whereScope($scope)
                 ->get()
                 ->groupBy("expense_category_id")
                 ->map(function ($items) use ($employeeCategoryId) {
