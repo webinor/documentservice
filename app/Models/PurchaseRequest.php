@@ -66,6 +66,11 @@ public function getSettlementAmount(
 
     if (!$purchaseOrder) {
 
+      $selectedSupplierQuote = $this->selectedSupplierQuote;
+
+    return $selectedSupplierQuote->amount;
+
+
     // throw new Exception(json_encode($this->purchase_request_items()->get()), 1);
     
 
@@ -80,17 +85,18 @@ public function getSettlementAmount(
         );
     }
 
-    if ($transaction_type_code === 'PURCHASE_ADVANCE' || $transaction_type_code == "UNKNOWN" ) {
-       
-    
-
-    $schedule = $purchaseOrder->paymentSchedules()
+        $schedule = $purchaseOrder->paymentSchedules()
         ->whereHas('paymentTrigger', function ($query) {
             $query->where('is_initial_payment', true);
         })
-        ->wherePaidAmount(0)
+        // ->wherePaidAmount(0)
         ->orderBy('sequence')
         ->first();
+
+
+
+    if ($transaction_type_code === 'PURCHASE_ADVANCE' || $transaction_type_code == "UNKNOWN" ) {
+       
 
 //   throw new Exception(json_encode($schedule));
 
@@ -110,10 +116,15 @@ public function getSettlementAmount(
         );
     }
 
-    return (float) $schedule->amount;
+    return abs( $schedule->amount - $schedule->paid_amount ) ;
+    // return (float) $schedule->amount;
 
     }
+
+
     else if($transaction_type_code === 'PURCHASE_SETTLEMENT'){
+
+    return abs( $schedule->amount - $schedule->paid_amount ) ;
 
     return 0;
 
