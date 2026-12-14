@@ -17,11 +17,15 @@ class MissionFinancialSummaryService
 
 
  protected PurchaseFinancialSummaryService $purchase_financial_summary_service;
+ protected MissionAllowanceService $mission_allowance_service;
+ 
 
     public function __construct(
-        PurchaseFinancialSummaryService $purchase_financial_summary_service
+        PurchaseFinancialSummaryService $purchase_financial_summary_service,
+        MissionAllowanceService $mission_allowance_service
     ) {
         $this->purchase_financial_summary_service = $purchase_financial_summary_service;
+        $this->mission_allowance_service = $mission_allowance_service;
     }
     /**
      * Construire le résumé financier complet
@@ -69,7 +73,7 @@ class MissionFinancialSummaryService
          * ============================
          */
 
-        $allowances = app(MissionAllowanceService::class)->calculate($mission);
+        $allowances = $this->mission_allowance_service->calculate($mission , $document->actor_id);
 
         $totalAllowances = $allowances["total_final"];
 
