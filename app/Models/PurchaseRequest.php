@@ -98,9 +98,10 @@ public function getSettlementAmount(
 
     if (!$schedule) {
 
-        return (float) $this->purchase_request_items()
-            ->selectRaw('COALESCE(SUM(approved_quantity * approved_amount), 0) as total')
-            ->value('total');
+       
+    $selectedSupplierQuote = $this->selectedSupplierQuote;
+
+    return $selectedSupplierQuote->amount;
 
     return 0;
 
@@ -305,6 +306,17 @@ public function supplierQuotes(): HasMany
         PurchaseSupplierQuote::class,
         'purchase_request_id'
     );
+}
+
+/**
+ * Devis fournisseur retenu pour cette demande d'achat.
+ */
+public function selectedSupplierQuote(): HasOne
+{
+    return $this->hasOne(
+        PurchaseSupplierQuote::class,
+        'purchase_request_id'
+    )->where('is_selected', true);
 }
 
 /**

@@ -219,6 +219,7 @@ public function store(StoreRequestOrderRequest $request, RequestOrderPaymentSche
     $validated = $request->validated();
 
     try {
+        
         $purchaseOrder = DB::transaction(function () use ($validated, $requestOrderPaymentScheduleService) {
 
             // Récupération de la demande d'achat
