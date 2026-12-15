@@ -6,9 +6,11 @@ use App\Models\FinancialTransaction;
 use App\Models\PurchaseReceipt;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseSupplierQuote;
+use App\Models\RequestOrder;
 use App\Models\RequestOrderPaymentSchedule;
 use App\Services\Supplier\PurchaseSupplierQuoteEnrichmentService;
 use App\Services\Supplier\SupplierServiceClient;
+use App\Services\UserServiceClient;
 use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -38,17 +40,18 @@ private $quoteEnrichmentService;
     /**
      * @var SupplierServiceClient
      */
-    private $supplierServiceClient;
+    private SupplierServiceClient $supplierServiceClient;
+    private UserServiceClient $userServiceClient;
 
     public function __construct(
-        SupplierServiceClient $supplierServiceClient,
-        PurchaseSupplierQuoteEnrichmentService $quoteEnrichmentService
-
-    ) {
-        $this->supplierServiceClient = $supplierServiceClient;
-        $this->quoteEnrichmentService = $quoteEnrichmentService;
-
-    }
+    SupplierServiceClient $supplierServiceClient,
+    PurchaseSupplierQuoteEnrichmentService $quoteEnrichmentService,
+    UserServiceClient $userServiceClient
+) {
+    $this->supplierServiceClient = $supplierServiceClient;
+    $this->quoteEnrichmentService = $quoteEnrichmentService;
+    $this->userServiceClient = $userServiceClient;
+}
 
 
     /**
@@ -259,11 +262,45 @@ if ($selectedQuote && $selectedQuote->supplier_id !== null) {
         $requestOrderSummary = null;
 
         if ($selectedQuote) {
-            $requestOrder = DB::table('request_orders')
+            $requestOrder = RequestOrder::
+                with('supplierQuote')
                 ->where('supplier_quote_id', $selectedQuote->id)
                 ->orderByDesc('id')
                 ->first();
 
+            /*
+|--------------------------------------------------------------------------
+| Informations du mode de paiement
+|--------------------------------------------------------------------------
+*/
+
+// $requestOrder = $purchaseRequest->request_order;
+
+if ($requestOrder) {
+
+    $paymentAgent = null;
+
+    if (!empty($requestOrder->payment_agent_employee_id)) {
+        $paymentAgent = $this->userServiceClient->resolveActor(
+            'EMPLOYEE',
+            (int) $requestOrder->payment_agent_employee_id
+        );
+    }
+
+    $supplier = null;
+
+    if ($requestOrder->supplierQuote) {
+        $supplier = $selectedSupplier;
+    }
+
+    $requestOrder->payment_summary = [
+        'payment_mode' => $requestOrder->payment_mode,
+
+        'payment_agent' => $paymentAgent,
+
+        'supplier' => $supplier,
+    ];
+}
             if ($requestOrder) {
                 /*
                  * Articles du bon de commande.
@@ -526,7 +563,7 @@ if ($selectedQuote && $selectedQuote->supplier_id !== null) {
                     /*
                      * Informations générales.
                      */
-                    'request_order' => (array) $requestOrder,
+                    'request_order' =>  $requestOrder->toArray(),
 
                     /*
                      * Articles.

@@ -68,7 +68,7 @@ public function getSettlementAmount(
 
       $selectedSupplierQuote = $this->selectedSupplierQuote;
 
-    return $selectedSupplierQuote->amount;
+    return $selectedSupplierQuote->amount ?? 0;
 
 
     // throw new Exception(json_encode($this->purchase_request_items()->get()), 1);
