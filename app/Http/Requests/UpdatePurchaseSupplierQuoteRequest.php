@@ -102,7 +102,7 @@ class UpdatePurchaseSupplierQuoteRequest extends FormRequest
                 'sometimes',
                 'nullable',
                 'file',
-                'mimes:pdf,jpg,jpeg,png',
+                'mimes:pdf',
                 'max:10240',
             ],
         ];
