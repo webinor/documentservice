@@ -18,6 +18,7 @@ use App\Http\Controllers\DocumentSignaturePositionController;
 use App\Http\Controllers\DocumentTypeController;
 use App\Http\Controllers\DocumentVerificationController;
 use App\Http\Controllers\ExpenseCategoryController;
+use App\Http\Controllers\ExpenseLimitController;
 use App\Http\Controllers\FolderController;
 use App\Http\Controllers\LeaveDocumentController;
 use App\Http\Controllers\LeaveSimulationController;
@@ -46,6 +47,7 @@ use App\Http\Controllers\RegularizationReceiptController;
 use App\Http\Controllers\RequestOrderController;
 use App\Http\Controllers\RequestOrderItemController;
 use App\Http\Controllers\RequestOrderPaymentScheduleController;
+use App\Http\Controllers\RequestOrderPdfController;
 use App\Http\Controllers\RequestOrderStatusController;
 use App\Http\Controllers\SettlementController;
 use App\Http\Controllers\StoredFileController;
@@ -72,6 +74,13 @@ Route::prefix("documents")
     DocumentVerificationController::class,
     'verify'
 ]);
+
+
+Route::get(
+    '{document}/purchase-orders/{requestOrder}/download',
+    [RequestOrderPdfController::class, 'download']
+)->name('purchase-orders.pdf');
+
 
 
     Route::get("/by-status", [DocumentController::class, "getByStatus"]);
@@ -199,36 +208,7 @@ Route::post(
 );
 
 
- /*
-|--------------------------------------------------------------------------
-| Pièces jointes des devis fournisseurs
-|--------------------------------------------------------------------------
-*/
-
-Route::prefix('purchase-requests/{purchaseRequestId}/quotes/{quoteId}/files')
-    ->group(function () {
-   
-
-        // Visualiser une pièce jointe.
-        // Route::get(
-        //     '/{fileId}/view',
-        //     [PurchaseSupplierQuoteController::class, 'viewFile']
-        // );
-
-        // Télécharger une pièce jointe.
-        // Route::get(
-        //     '/{fileId}/download',
-        //     [PurchaseSupplierQuoteController::class, 'downloadFile']
-        // );
-
-     
-    });
-
-
-// Route::get(
-//     '/signatures/{signatureId}',
-//     [DocumentSignatureController::class, 'show']
-// );
+ 
 
     });
 
@@ -243,6 +223,54 @@ Route::middleware("jwt.check")
         '/{document}/capabilities',
         [DocumentCapabilitiesController::class, 'show']
     );
+
+
+Route::prefix('expense-limits')->group(function () {
+
+    // Données nécessaires au formulaire
+    Route::get('/configuration-data', [
+        ExpenseLimitController::class,
+        'configurationData',
+    ]);
+
+    // Liste et filtres
+    Route::get('/', [
+        ExpenseLimitController::class,
+        'index',
+    ]);
+
+    // Création individuelle
+    Route::post('/', [
+        ExpenseLimitController::class,
+        'store',
+    ]);
+
+    // Création en masse
+    Route::post('/bulk', [
+        ExpenseLimitController::class,
+        'bulkStore',
+    ]);
+
+    // Modification avec versionnement
+    Route::put('/{expenseLimit}', [
+        ExpenseLimitController::class,
+        'update',
+    ]);
+
+    // Activation / désactivation
+    Route::patch('/{expenseLimit}/status', [
+        ExpenseLimitController::class,
+        'updateStatus',
+    ]);
+
+    Route::post('/available-combinations', [
+    ExpenseLimitController::class,
+    'availableCombinations',
+]);
+});
+
+
+      
 
         Route::post('/types-by-ids', [DocumentController::class, 'typesByIds']);
         Route::controller(DocumentTypeController::class)->group(function () {
@@ -442,13 +470,13 @@ Route::post(
     ]
 );
 
-Route::post(
-    '/{documentUuid}/supplier-quote-signature-position-status',
-    [
-        DocumentSignaturePositionController::class,
-        'supplierQuoteStatus',
-    ]
-);
+// Route::post(
+//     '/{documentUuid}/supplier-quote-signature-position-status',
+//     [
+//         DocumentSignaturePositionController::class,
+//         'supplierQuoteStatus',
+//     ]
+// );
 
 
 Route::post(
@@ -584,9 +612,7 @@ Route::delete(
     '/{document}/mission-receipts/{receiptCode}',
     [MissionReceiptController::class, 'destroy']
 );
-
-
-          
+    
         //   post("/{document}/regularization-expenses", [
         //     RegularizationItemController::class,
         //     "store",
@@ -702,6 +728,7 @@ Route::delete(
     '/purchase-orders/{requestOrder}/items/{item}',
     [RequestOrderItemController::class, 'destroy']
 );
+
 
 
  /*

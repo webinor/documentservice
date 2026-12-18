@@ -42,6 +42,15 @@ class RequestOrder extends Model
 'payment_term_description_snapshot',
 'payment_mode_snapshot',
 'payment_due_days_snapshot',
+
+////////
+'excise_duty_rate_snapshot',
+'vat_rate_snapshot',
+'taxable_amount_snapshot',
+'excise_duty_amount_snapshot',
+'vat_amount_snapshot',
+'total_amount_snapshot',
+'tax_calculated_at',
     ];
 
     protected $casts = [
@@ -54,6 +63,17 @@ class RequestOrder extends Model
         'total_amount' => 'decimal:2',
          'has_custom_payment_terms_snapshot' => 'boolean',
     'payment_installments_snapshot' => 'array',
+
+    /////
+
+'excise_duty_rate_snapshot' => 'decimal:4',
+'vat_rate_snapshot' => 'decimal:4',
+'taxable_amount_snapshot' => 'decimal:2',
+'excise_duty_amount_snapshot' => 'decimal:2',
+'vat_amount_snapshot' => 'decimal:2',
+'total_amount_snapshot' => 'decimal:2',
+'tax_calculated_at' => 'datetime',
+
     ];
 
     /**

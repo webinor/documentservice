@@ -49,6 +49,13 @@ public function index(RequestOrder $requestOrder)
         ]);
     }
 
+    private function ensureOrderIsEditable(RequestOrder $requestOrder)
+{
+    if ($requestOrder->tax_calculated_at !== null) {
+        abort(409, 'Ce bon de commande a déjà été émis. Ses articles ne sont plus modifiables.');
+    }
+}
+
     /**
      * Enregistre un nouvel article dans un bon de commande.
      *
@@ -71,7 +78,7 @@ public function index(RequestOrder $requestOrder)
         'designation' => $validated['designation'] ?? '',
         'quantity' => $quantity,
         'unit_price' => $unitPrice,
-        'total' => $quantity * $unitPrice,
+        'total_amount' => $quantity * $unitPrice,
     ]);
 
     return response()->json([
@@ -115,6 +122,9 @@ public function update(
     RequestOrderItem $item
 ) {
     $validated = $request->validated();
+
+
+    $this->ensureOrderIsEditable($requestOrder);
 
     DB::transaction(function () use (
         $item,
@@ -227,7 +237,12 @@ public function update(
     ) {
         
 
+    $this->ensureOrderIsEditable($requestOrder);
+    
         $item->delete();
+    //     $requestOrder->items()
+    // ->findOrFail($item->id)
+    // ->delete();
 
         return response()->json([
             'success' => true,

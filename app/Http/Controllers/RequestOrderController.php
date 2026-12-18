@@ -9,6 +9,7 @@ use App\Models\PaymentTerm;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseSupplierQuote;
 use App\Models\RequestOrder;
+use App\Services\Purchase\RequestOrderTaxCalculator;
 use App\Services\RequestOrderPaymentScheduleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -214,12 +215,135 @@ private function createPaymentSchedules(
     }
 }
 
-public function store(StoreRequestOrderRequest $request, RequestOrderPaymentScheduleService $requestOrderPaymentScheduleService)
+public function store(
+    StoreRequestOrderRequest $request,
+    RequestOrderPaymentScheduleService $requestOrderPaymentScheduleService
+) {
+    $validated = $request->validated();
+
+    try {
+
+        $purchaseOrder = DB::transaction(function () use ($validated , $requestOrderPaymentScheduleService) {
+
+            // 1. Récupération de la demande d'achat
+            $purchaseRequest = PurchaseRequest::findOrFail(
+                $validated['purchase_request_id']
+            );
+
+            // 2. Récupération du devis sélectionné
+            $quote = PurchaseSupplierQuote::query()
+                ->where('id', $validated['supplier_quote_id'])
+                ->where('purchase_request_id', $purchaseRequest->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // 3. Vérification de la sélection du devis
+            if (!$quote->is_selected) {
+                throw new \Exception(
+                    'Le devis fournisseur doit être sélectionné avant de créer le bon de commande.'
+                );
+            }
+
+            // 4. Vérification de l'existence d'un BC
+            $existingOrder = RequestOrder::where(
+                'supplier_quote_id',
+                $quote->id
+            )->first();
+
+            if ($existingOrder) {
+                return $existingOrder->load([
+                    'items',
+                    'paymentSchedules',
+                ]);
+            }
+
+            // 5. Récupération des taux fiscaux applicables
+            $exciseDutyRate = config(
+                'purchase.tax.excise_duty_rate',
+                2.0000
+            );
+
+            $vatRate = config(
+                'purchase.tax.vat_rate',
+                19.2500
+            );
+
+            // 6. Création du bon de commande
+            $purchaseOrder = RequestOrder::create([
+
+                'purchase_request_id' => $purchaseRequest->id,
+
+                'supplier_quote_id' => $quote->id,
+
+                'supplier_id' => $quote->supplier_id,
+
+                'order_date' => now()->toDateString(),
+
+                // Montant HT issu du devis.
+                'subtotal' => $quote->amount,
+
+                'discount_amount' => 0,
+
+                'shipping_amount' => 0,
+
+                // Les taxes seront calculées à l'émission du PDF.
+                'tax_amount' => 0,
+
+                'total_amount' => 0,
+
+                // Snapshot des taux fiscaux.
+                'excise_duty_rate_snapshot' => $exciseDutyRate,
+
+                'vat_rate_snapshot' => $vatRate,
+
+                'taxable_amount_snapshot' => null,
+
+                'excise_duty_amount_snapshot' => null,
+
+                'vat_amount_snapshot' => null,
+
+                'total_amount_snapshot' => null,
+
+                'tax_calculated_at' => null,
+
+                'status' => 'DRAFT',
+
+                'created_by' => auth()->id(),
+            ]);
+
+               $requestOrderPaymentScheduleService
+        ->createFromQuote($purchaseOrder, $quote);
+
+            
+
+            return $purchaseOrder->load([
+                'items',
+                'paymentSchedules',
+            ]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Bon de commande créé avec succès.',
+            'data' => $purchaseOrder,
+        ], 201);
+
+    } catch (\Exception $e) {
+
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], 422);
+    }
+}
+
+
+public function Oldstore(StoreRequestOrderRequest $request, RequestOrderPaymentScheduleService $requestOrderPaymentScheduleService)
 {
     $validated = $request->validated();
 
     try {
-        
+
         $purchaseOrder = DB::transaction(function () use ($validated, $requestOrderPaymentScheduleService) {
 
             // Récupération de la demande d'achat

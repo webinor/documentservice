@@ -16,7 +16,33 @@ class PurchaseSupplierQuoteEnrichmentService
     }
 
     /**
-     * Enrichit une collection de devis.
+     * Récupère les devis d'une demande d'achat
+     * et les enrichit automatiquement.
+     *
+     * @param int $purchaseRequestId
+     * @param array $relations
+     * @return Collection
+     */
+    public function getForPurchaseRequest(
+        int $purchaseRequestId,
+        array $relations = [
+            'request_order.items',
+            'files',
+            'paymentTerm',
+            'paymentInstallments',
+        ]
+    ): Collection {
+        $quotes = PurchaseSupplierQuote::query()
+            ->where('purchase_request_id', $purchaseRequestId)
+            ->with($relations)
+            ->orderBy('id')
+            ->get();
+
+        return $this->enrichMany($quotes);
+    }
+
+    /**
+     * Enrichit plusieurs devis.
      *
      * Les fournisseurs sont récupérés en un seul appel groupé.
      *
@@ -31,9 +57,7 @@ class PurchaseSupplierQuoteEnrichmentService
 
         $baseUrl = rtrim(config('app.url'), '/');
 
-        /*
-         * Récupération groupée des fournisseurs.
-         */
+        // Récupération groupée des fournisseurs.
         $supplierIds = $quotes
             ->pluck('supplier_id')
             ->filter()
@@ -47,9 +71,7 @@ class PurchaseSupplierQuoteEnrichmentService
                 $supplierIds
             );
 
-        /*
-         * Enrichissement de chaque devis.
-         */
+        // Enrichissement de chaque devis.
         return $quotes->map(function ($quote) use (
             $suppliersById,
             $baseUrl
@@ -80,11 +102,7 @@ class PurchaseSupplierQuoteEnrichmentService
     }
 
     /**
-     * Enrichit les fichiers du devis.
-     *
-     * IMPORTANT :
-     * Déplacer ici, sans modification, le contenu de la méthode
-     * enrichQuoteFiles() actuellement présente dans le contrôleur.
+     * Enrichit les fichiers d'un devis.
      *
      * @param PurchaseSupplierQuote $quote
      * @param string $baseUrl
@@ -94,44 +112,36 @@ class PurchaseSupplierQuoteEnrichmentService
         PurchaseSupplierQuote $quote,
         string $baseUrl
     ): PurchaseSupplierQuote {
-       
-    
+        $files = $quote->files ?? collect();
 
-    $quote->files = $quote->files->map(function ($file) use ($baseUrl) {
+        $quote->files = $files->map(function ($file) use ($baseUrl) {
 
-        /*
-         * URLs du fichier original.
-         */
-        $file->view_url =
-            "{$baseUrl}/api/documents/supplier-quote-files/{$file->path}/view";
+            // Fichier original.
+            $file->view_url =
+                "{$baseUrl}/api/documents/supplier-quote-files/{$file->path}/view";
 
-        $file->download_url =
-            "{$baseUrl}/api/documents/supplier-quote-files/{$file->path}/download";
+            $file->download_url =
+                "{$baseUrl}/api/documents/supplier-quote-files/{$file->path}/download";
 
-        /*
-         * URLs du fichier signé.
-         */
-        $file->signed_view_url = null;
-        $file->signed_download_url = null;
+            // Fichier signé.
+            $file->signed_view_url = null;
+            $file->signed_download_url = null;
 
-        if (!empty($file->signed_path)) {
-            $file->signed_view_url =
-                "{$baseUrl}/api/documents/supplier-quote-files/{$file->signed_path}/view";
+            if (!empty($file->signed_path)) {
+                $file->signed_view_url =
+                    "{$baseUrl}/api/documents/supplier-quote-files/{$file->signed_path}/view";
 
-            $file->signed_download_url =
-                "{$baseUrl}/api/documents/supplier-quote-files/{$file->signed_path}/download";
-        }
+                $file->signed_download_url =
+                    "{$baseUrl}/api/documents/supplier-quote-files/{$file->signed_path}/download";
+            }
 
-        /*
-         * Vérifier si des positions de signature
-         * sont enregistrées pour ce fichier.
-         */
-        $file->has_signature_position =
-            $file->signaturePositions()->exists();
+            // Présence d'une position de signature.
+            $file->has_signature_position =
+                $file->signaturePositions()->exists();
 
-        return $file;
-    });
+            return $file;
+        });
 
-    return $quote;
+        return $quote;
     }
 }

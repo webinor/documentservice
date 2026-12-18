@@ -10,17 +10,27 @@ class ExpenseLimit extends Model
 {
     use HasFactory;
 
-    protected $casts = [
-        'amount' => 'integer'
+    protected $fillable = [
+        'expense_category_id',
+        'employee_category_id',
+        'scope',
+        'amount',
+        'valid_from',
+        'valid_to',
+        'is_active',
     ];
 
-    /**
-     * Get the expense_category that owns the ExpenseLimit
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
-     */
+    protected $casts = [
+        'amount' => 'decimal:2',
+        'valid_from' => 'datetime',
+        'valid_to' => 'datetime',
+        'is_active' => 'boolean',
+    ];
+
     public function expense_category(): BelongsTo
     {
         return $this->belongsTo(ExpenseCategory::class);
     }
+
+ 
 }

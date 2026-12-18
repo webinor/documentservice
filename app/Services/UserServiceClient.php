@@ -68,6 +68,47 @@ class UserServiceClient
     );
 }
 
+/**
+ * Récupère les catégories d'employés depuis le User Service.
+ *
+ * @return array
+ * @throws \Exception
+ */
+public function getEmployeeCategories(): array
+{
+    $base_url = config(
+        'services.user_service.base_url',
+        '/employee-categories'
+    );
+
+    $response = $this->client()->get("/employee-categories");
+
+    if ($response->failed()) {
+        Log::error(
+            'Impossible de récupérer les catégories d employés.',
+            [
+                'status' => $response->status(),
+                'response' => $response->body(),
+            ]
+        );
+
+        throw new \Exception(
+            'UserService unavailable while retrieving employee categories: '
+            . $response->body()
+        );
+    }
+
+    $categories = $response->json('data');
+
+    if (!is_array($categories)) {
+        throw new \UnexpectedValueException(
+            'Invalid response from UserService: expected employee categories array.'
+        );
+    }
+
+    return $categories;
+}
+
 public function getLeaveTransactionByAbsenceId(
     int $absenceRequestId
 ): ?array {

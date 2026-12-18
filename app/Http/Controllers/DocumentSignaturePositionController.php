@@ -126,6 +126,8 @@ public function supplierQuoteIndex(
     ]);
 }
 
+
+
 /**
  * Enregistrer une position de signature sur un fichier
  * appartenant à un devis fournisseur.
