@@ -757,7 +757,8 @@ public function storeFiles(
 
     $validated = $request->validate([
         'files' => 'required|array|min:1|max:10',
-        'files.*' => 'required|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:20480',
+        // 'files.*' => 'required|file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:20480',
+        'files.*' => 'required|file|mimes:pdf|max:20480',
     ]);
 
     $storedFiles = [];
