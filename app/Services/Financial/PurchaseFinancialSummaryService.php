@@ -197,6 +197,17 @@ class PurchaseFinancialSummaryService
 
         $requestOrderSummary = null;
 
+                          /*
+    |--------------------------------------------------------------------------
+    | 3. Récupérer les fournisseurs en un seul appel groupé
+    |--------------------------------------------------------------------------
+    */
+    $supplierId = $selectedQuote->supplier_id;
+        // ? []
+        $supplier =  $this->supplierServiceClient->getSupplier($supplierId);
+
+        $selectedSupplier =  $supplier;
+
         if ($selectedQuote) {
             $requestOrder = RequestOrder::with('supplierQuote')
                 ->where('supplier_quote_id', $selectedQuote->id)
@@ -213,18 +224,13 @@ class PurchaseFinancialSummaryService
                     );
                 }
 
-                    /*
-    |--------------------------------------------------------------------------
-    | 3. Récupérer les fournisseurs en un seul appel groupé
-    |--------------------------------------------------------------------------
-    */
-    $supplierId = $selectedQuote->supplier_id;
-        // ? []
-        $supplier =  $this->supplierServiceClient->getSupplier($supplierId);
+  
 
-        throw new \Exception(json_encode($supplierId), 1);
+
+
+        // throw new \Exception(json_encode($supplierId), 1);
         
-        $selectedSupplier =  $supplier;
+        
 
                 // $supplier = $requestOrder->supplierQuote
                 //     ? $selectedSupplier
