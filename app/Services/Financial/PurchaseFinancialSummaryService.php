@@ -208,6 +208,9 @@ class PurchaseFinancialSummaryService
 
         $selectedSupplier =  $supplier;
 
+        throw new \Exception(json_encode($supplierId), 1);
+
+
         if ($selectedQuote) {
             $requestOrder = RequestOrder::with('supplierQuote')
                 ->where('supplier_quote_id', $selectedQuote->id)
@@ -228,7 +231,6 @@ class PurchaseFinancialSummaryService
 
 
 
-        // throw new \Exception(json_encode($supplierId), 1);
         
         
 
