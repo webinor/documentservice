@@ -221,6 +221,7 @@ class PurchaseFinancialSummaryService
     $supplierId = $selectedQuote->supplier_id;
         // ? []
         $supplier =  $this->supplierServiceClient->getSupplier($supplierId);
+        $selectedSupplier =  $supplier;
 
                 // $supplier = $requestOrder->supplierQuote
                 //     ? $selectedSupplier
