@@ -8,6 +8,7 @@ use App\Models\PurchaseRequest;
 use App\Models\RequestOrder;
 use App\Models\RequestOrderPaymentSchedule;
 use App\Services\Supplier\PurchaseSupplierQuoteEnrichmentService;
+use App\Services\Supplier\SupplierServiceClient;
 use App\Services\UserServiceClient;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -19,15 +20,29 @@ class PurchaseFinancialSummaryService
 
     private PurchaseSupplierQuoteEnrichmentService $quoteEnrichmentService;
     private UserServiceClient $userServiceClient;
+    private SupplierServiceClient $supplierServiceClient;
+
 
     public function __construct(
         PurchaseSupplierQuoteEnrichmentService $quoteEnrichmentService,
-        UserServiceClient $userServiceClient
+        UserServiceClient $userServiceClient,
+        SupplierServiceClient $supplierServiceClient
     ) {
         $this->quoteEnrichmentService = $quoteEnrichmentService;
         $this->userServiceClient = $userServiceClient;
+        $this->supplierServiceClient = $supplierServiceClient;
+
     }
 
+
+//  /**
+//  * @param SupplierServiceClient $supplierServiceClient
+//  */
+// public function __construct(
+//     SupplierServiceClient $supplierServiceClient, PdfPageCounter $pdfPageCounter,
+//         PurchaseSupplierQuoteEnrichmentService $quoteEnrichmentService
+// ) {
+//     $this->supplierServiceClient = $supplierServiceClient;
     /**
      * Construit le résumé financier d'une demande d'achat GED.
      */
@@ -164,6 +179,8 @@ class PurchaseFinancialSummaryService
             ->sortByDesc('id')
             ->first();
 
+      
+
         /*
          * Le fournisseur est déjà enrichi dans le devis.
          * Aucun nouvel appel au SupplierServiceClient n'est nécessaire.
@@ -195,6 +212,15 @@ class PurchaseFinancialSummaryService
                         (int) $requestOrder->payment_agent_employee_id
                     );
                 }
+
+                    /*
+    |--------------------------------------------------------------------------
+    | 3. Récupérer les fournisseurs en un seul appel groupé
+    |--------------------------------------------------------------------------
+    */
+    $supplierId = $selectedQuote->supplier_id;
+        // ? []
+        $selectedSupplier =  $this->supplierServiceClient->getSupplier($supplierId);
 
                 $supplier = $requestOrder->supplierQuote
                     ? $selectedSupplier
