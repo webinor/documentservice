@@ -220,11 +220,11 @@ class PurchaseFinancialSummaryService
     */
     $supplierId = $selectedQuote->supplier_id;
         // ? []
-        $selectedSupplier =  $this->supplierServiceClient->getSupplier($supplierId);
+        $supplier =  $this->supplierServiceClient->getSupplier($supplierId);
 
-                $supplier = $requestOrder->supplierQuote
-                    ? $selectedSupplier
-                    : null;
+                // $supplier = $requestOrder->supplierQuote
+                //     ? $selectedSupplier
+                //     : null;
 
                 $requestOrder->payment_summary = [
                     'payment_mode' => $requestOrder->payment_mode,
