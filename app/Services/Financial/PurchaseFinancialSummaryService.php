@@ -221,6 +221,9 @@ class PurchaseFinancialSummaryService
     $supplierId = $selectedQuote->supplier_id;
         // ? []
         $supplier =  $this->supplierServiceClient->getSupplier($supplierId);
+
+        throw new \Exception(json_encode($supplierId), 1);
+        
         $selectedSupplier =  $supplier;
 
                 // $supplier = $requestOrder->supplierQuote
