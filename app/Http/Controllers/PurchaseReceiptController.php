@@ -101,6 +101,8 @@ public function confirmPhysicalTransmission(
             $documentModel = Document::query()
                 ->where('id', $document)
                 ->where('uuid', $validated['document_uuid'])
+                ->has('purchase_request')
+                ->with('purchase_request')
                 ->lockForUpdate()
                 ->first();
 
@@ -116,11 +118,13 @@ public function confirmPhysicalTransmission(
                 ];
             }
 
+        
+
             /*
              * 2. Retrouver le bon de commande.
              */
             $requestOrder = RequestOrder::query()
-                ->where('document_id', $documentModel->id)
+                ->where('purchase_request_id', $documentModel->purchase_request->id)
                 ->lockForUpdate()
                 ->first();
 
@@ -375,7 +379,7 @@ public function confirmPhysicalTransmission(
                         'body' => [
                             'success' => false,
                             'message' =>
-                                'Aucun bon de commande associé à ce document.',
+                                'Aucun bon depp commande associé à ce document.',
                             'error_code' => 'REQUEST_ORDER_NOT_FOUND',
                             'request_id' => $requestId,
                         ],
