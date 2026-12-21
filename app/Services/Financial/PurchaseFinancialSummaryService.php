@@ -580,6 +580,9 @@ class PurchaseFinancialSummaryService
             $invoiceCount = (int) $invoiceSummary->invoice_count;
         }
 
+
+        
+
         /*
         |--------------------------------------------------------------------------
         | Paiements
@@ -749,6 +752,10 @@ $committedAmount = (float) (
 // Pour le moment, aucune facture fournisseur n'est encore intégrée.
 $invoiceAmount = 0.0;
 $invoiceCount = 0;
+
+// En attendant l'intégration du module de facturation,
+// le montant du BC sert de montant prévisionnel de facture.
+$invoiceAmount = $committedAmount;
 
 // Montant restant à facturer.
 $remainingToInvoice = max(
