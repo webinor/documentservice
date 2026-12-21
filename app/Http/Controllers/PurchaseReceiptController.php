@@ -27,6 +27,257 @@ class PurchaseReceiptController extends Controller
         $this->documentService = $documentService;
     }
 
+    
+/**
+ * Confirme la transmission physique de tous les justificatifs
+ * d'un bon de commande.
+ *
+ * POST /api/documents/{document}/purchase-receipts/confirm-physical-transmission
+ */
+public function confirmPhysicalTransmission(
+    Request $request,
+    int $document
+) {
+    $validated = $request->validate([
+        'document_uuid' => ['required', 'uuid'],
+
+        'received_by' => ['required', 'integer', 'min:1'],
+        'received_by_employee_id' => ['required', 'integer', 'min:1'],
+        'received_by_role_id' => ['nullable', 'integer', 'min:1'],
+
+        'received_by_name' => ['required', 'string', 'max:255'],
+        'received_by_type' => ['required', 'string', 'max:100'],
+        'received_by_role' => ['nullable', 'string', 'max:255'],
+        'received_by_department' => ['nullable', 'string', 'max:255'],
+
+        'source' => ['required', 'string', 'max:100'],
+        'transaction_type_code' => ['required', 'string', 'max:100'],
+    ]);
+
+    $requestId = (string) Str::uuid();
+
+    $transactionTypeCode = strtoupper(
+        trim($validated['transaction_type_code'])
+    );
+
+    Log::info(
+        '[PurchaseReceiptController] Début de confirmation physique.',
+        [
+            'request_id' => $requestId,
+            'document_id' => $document,
+            'document_uuid' => $validated['document_uuid'],
+            'received_by' => $validated['received_by'],
+            'received_by_employee_id' => $validated['received_by_employee_id'],
+            'received_by_role_id' => $validated['received_by_role_id'] ?? null,
+            'received_by_role' => $validated['received_by_role'] ?? null,
+            'received_by_department' => $validated['received_by_department'] ?? null,
+            'source' => $validated['source'],
+            'transaction_type_code' => $transactionTypeCode,
+        ]
+    );
+
+    /*
+     * La confirmation physique intervient uniquement
+     * lors du règlement du bon de commande.
+     */
+    if ($transactionTypeCode !== 'PURCHASE_SETTLEMENT') {
+        return response()->json([
+            'success' => false,
+            'message' => 'La confirmation physique est autorisée uniquement lors du règlement du bon de commande.',
+            'error_code' => 'INVALID_PHYSICAL_TRANSMISSION_TRANSACTION',
+            'request_id' => $requestId,
+        ], 422);
+    }
+
+    try {
+        $result = DB::transaction(function () use (
+            $document,
+            $validated,
+            $requestId
+        ) {
+            /*
+             * 1. Verrouiller le document GED.
+             */
+            $documentModel = Document::query()
+                ->where('id', $document)
+                ->where('uuid', $validated['document_uuid'])
+                ->lockForUpdate()
+                ->first();
+
+            if (!$documentModel) {
+                return [
+                    'http_status' => 404,
+                    'body' => [
+                        'success' => false,
+                        'message' => 'Document introuvable ou UUID non correspondant.',
+                        'error_code' => 'DOCUMENT_NOT_FOUND',
+                        'request_id' => $requestId,
+                    ],
+                ];
+            }
+
+            /*
+             * 2. Retrouver le bon de commande.
+             */
+            $requestOrder = RequestOrder::query()
+                ->where('document_id', $documentModel->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$requestOrder) {
+                return [
+                    'http_status' => 404,
+                    'body' => [
+                        'success' => false,
+                        'message' => 'Aucun bon de commande associé à ce document.',
+                        'error_code' => 'REQUEST_ORDER_NOT_FOUND',
+                        'request_id' => $requestId,
+                    ],
+                ];
+            }
+
+            /*
+             * 3. Charger et verrouiller les justificatifs.
+             */
+            $receipts = PurchaseReceipt::query()
+                ->where('request_order_id', $requestOrder->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($receipts->isEmpty()) {
+                return [
+                    'http_status' => 422,
+                    'body' => [
+                        'success' => false,
+                        'message' => 'Aucun justificatif n’est enregistré pour ce bon de commande.',
+                        'error_code' => 'NO_PURCHASE_RECEIPTS',
+                        'request_id' => $requestId,
+                    ],
+                ];
+            }
+
+            /*
+             * 4. Confirmer la réception physique.
+             *
+             * Une réception déjà confirmée conserve
+             * sa date et son employé de première réception.
+             */
+            $now = now();
+
+            $updatedCount = 0;
+            $alreadyReceivedCount = 0;
+
+            foreach ($receipts as $receipt) {
+                if ($receipt->physical_receipt_received) {
+                    $alreadyReceivedCount++;
+                    continue;
+                }
+
+                $receipt->physical_receipt_received = true;
+                $receipt->physical_receipt_received_at = $now;
+
+                // Identité de l'employé ayant réceptionné les justificatifs.
+                $receipt->physical_receipt_received_by_employee_id =
+                    $validated['received_by_employee_id'];
+
+                $receipt->save();
+
+                $updatedCount++;
+            }
+
+            /*
+             * 5. Vérifier que tous les justificatifs
+             * sont effectivement confirmés.
+             */
+            $receivedCount = PurchaseReceipt::query()
+                ->where('request_order_id', $requestOrder->id)
+                ->where('physical_receipt_received', true)
+                ->count();
+
+            $totalCount = $receipts->count();
+
+            if ($receivedCount !== $totalCount) {
+                throw new \RuntimeException(
+                    sprintf(
+                        'Confirmation physique incomplète : %d justificatif(s) reçu(s) sur %d.',
+                        $receivedCount,
+                        $totalCount
+                    )
+                );
+            }
+
+            Log::info(
+                '[PurchaseReceiptController] Tous les justificatifs physiques ont été confirmés.',
+                [
+                    'request_id' => $requestId,
+                    'document_id' => $documentModel->id,
+                    'request_order_id' => $requestOrder->id,
+                    'total_receipts' => $totalCount,
+                    'updated_receipts' => $updatedCount,
+                    'already_received_receipts' => $alreadyReceivedCount,
+                    'received_by' => $validated['received_by'],
+                    'received_by_employee_id' => $validated['received_by_employee_id'],
+                    'received_by_role_id' => $validated['received_by_role_id'] ?? null,
+                ]
+            );
+
+            return [
+                'http_status' => 200,
+                'body' => [
+                    'success' => true,
+                    'message' => 'La transmission physique de tous les justificatifs du bon de commande a été confirmée.',
+                    'request_id' => $requestId,
+                    'data' => [
+                        'document_id' => $documentModel->id,
+                        'document_uuid' => $documentModel->uuid,
+                        'request_order_id' => $requestOrder->id,
+                        'total_receipts' => $totalCount,
+                        'updated_receipts' => $updatedCount,
+                        'already_received_receipts' => $alreadyReceivedCount,
+                        'all_receipts_received' => true,
+
+                        'received_by' => [
+                            'user_id' => $validated['received_by'],
+                            'employee_id' => $validated['received_by_employee_id'],
+                            'role_id' => $validated['received_by_role_id'] ?? null,
+                            'name' => $validated['received_by_name'],
+                            'type' => $validated['received_by_type'],
+                            'role' => $validated['received_by_role'] ?? null,
+                            'department' => $validated['received_by_department'] ?? null,
+                        ],
+                    ],
+                ],
+            ];
+        }, 3);
+
+        return response()->json(
+            $result['body'],
+            $result['http_status']
+        );
+    } catch (Throwable $exception) {
+        Log::error(
+            '[PurchaseReceiptController] Échec de confirmation physique.',
+            [
+                'request_id' => $requestId,
+                'document_id' => $document,
+                'document_uuid' => $validated['document_uuid'],
+                'exception' => get_class($exception),
+                'error' => $exception->getMessage(),
+                'file' => $exception->getFile(),
+                'line' => $exception->getLine(),
+            ]
+        );
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Impossible de confirmer la transmission physique des justificatifs du bon de commande.',
+            'error_code' => 'PHYSICAL_TRANSMISSION_CONFIRMATION_ERROR',
+            'request_id' => $requestId,
+        ], 500);
+    }
+}
+
     /**
      * Confirme la transmission physique de tous les justificatifs
      * d'un bon de commande.
@@ -36,7 +287,7 @@ class PurchaseReceiptController extends Controller
      *
      * POST /api/documents/{document}/purchase-receipts/confirm-physical-transmission
      */
-    public function confirmPhysicalTransmission(
+    public function OldconfirmPhysicalTransmission(
         Request $request,
         int $document
     ) {
@@ -174,7 +425,7 @@ class PurchaseReceiptController extends Controller
                     $receipt->physical_receipt_received_at = $now;
 
                     $receipt->physical_receipt_received_by_employee_id =
-                        $validated['received_by'];
+                    $validated['received_by'];
 
                     $receipt->save();
 
