@@ -208,11 +208,12 @@ class PurchaseFinancialSummaryService
 
         $selectedSupplier =  $supplier;
 
-        throw new \Exception(json_encode($supplierId), 1);
+        // throw new \Exception(json_encode($supplierId), 1);
 
 
         if ($selectedQuote) {
             $requestOrder = RequestOrder::with('supplierQuote')
+                ->with(['items'])
                 ->where('supplier_quote_id', $selectedQuote->id)
                 ->orderByDesc('id')
                 ->first();
@@ -1018,8 +1019,8 @@ class PurchaseFinancialSummaryService
         Collection $quotes,
         Collection $quoteFiles,
         $selectedQuote,
-        int $minimumQuotesRequired = 2,
-        int $minimumSelectedQuotesRequired = 1
+        int $minimumQuotesRequired = self::MINIMUM_QUOTES_REQUIRED,
+        int $minimumSelectedQuotesRequired = self::MINIMUM_SELECTED_QUOTES_REQUIRED
     ): array {
         $quoteSummaries = [];
         $incompleteQuotesCount = 0;
@@ -1152,8 +1153,7 @@ class PurchaseFinancialSummaryService
                 'total_quotes' => 0,
                 'selected_quotes_count' => 0,
                 'minimum_quotes_required' => self::MINIMUM_QUOTES_REQUIRED,
-                'minimum_selected_quotes_required' =>
-                    self::MINIMUM_SELECTED_QUOTES_REQUIRED,
+                'minimum_selected_quotes_required' =>   self::MINIMUM_SELECTED_QUOTES_REQUIRED,
                 'minimum_quotes_satisfied' => false,
                 'minimum_selected_quotes_satisfied' => false,
                 'selection_is_unique' => false,

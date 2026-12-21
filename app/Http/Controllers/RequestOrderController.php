@@ -222,6 +222,195 @@ public function store(
     $validated = $request->validated();
 
     try {
+        $purchaseOrder = DB::transaction(function () use (
+            $validated,
+            $requestOrderPaymentScheduleService
+        ) {
+
+            // 1. Récupérer et verrouiller la demande d'achat
+            $purchaseRequest = PurchaseRequest::where(
+                'id',
+                $validated['purchase_request_id']
+            )
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // 2. Récupérer et verrouiller le devis sélectionné
+            $quote = PurchaseSupplierQuote::query()
+                ->where('id', $validated['supplier_quote_id'])
+                ->where('purchase_request_id', $purchaseRequest->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // 3. Vérifier que le devis est sélectionné
+            if (!$quote->is_selected) {
+                throw new \Exception(
+                    'Le devis fournisseur doit être sélectionné avant de créer le bon de commande.'
+                );
+            }
+
+            // 4. Vérifier si un bon de commande existe déjà
+            $existingOrder = RequestOrder::where(
+                'supplier_quote_id',
+                $quote->id
+            )->first();
+
+            if ($existingOrder) {
+                return $existingOrder->load([
+                    'items',
+                    'paymentSchedules',
+                ]);
+            }
+
+            // 5. Récupérer les articles de la demande d'achat
+            $purchaseRequestItems = $purchaseRequest
+                ->purchase_request_items()
+                ->lockForUpdate()
+                ->get();
+
+            // 6. Préparer les articles approuvés
+            $itemsToCreate = [];
+            $subtotal = 0;
+            $position = 1;
+
+            foreach ($purchaseRequestItems as $requestItem) {
+
+                $approvedQuantity = (float) $requestItem->approved_quantity;
+                $approvedUnitPrice = (float) $requestItem->approved_amount;
+
+                // Ignorer les articles non approuvés
+                if (
+                    $approvedQuantity <= 0 ||
+                    $approvedUnitPrice <= 0
+                ) {
+                    continue;
+                }
+
+                $lineTotal = round(
+                    $approvedQuantity * $approvedUnitPrice,
+                    2
+                );
+
+                $itemsToCreate[] = [
+                    'purchase_request_item_id' => $requestItem->id,
+
+                    'designation' => $requestItem->designation,
+
+                    'specification' => $requestItem->specification,
+
+                    'quantity' => $approvedQuantity,
+
+                    'unit_price' => $approvedUnitPrice,
+
+                    'total_amount' => $lineTotal,
+
+                    'position' => $position++,
+                ];
+
+                $subtotal += $lineTotal;
+            }
+
+            // 7. Vérifier qu'il existe au moins un article approuvé
+            if (empty($itemsToCreate)) {
+                throw new \Exception(
+                    'Impossible de créer le bon de commande : aucun article ne possède une quantité et un montant approuvés.'
+                );
+            }
+
+            $subtotal = round($subtotal, 2);
+
+            // 8. Récupérer les taux fiscaux applicables
+            $exciseDutyRate = config(
+                'purchase.tax.excise_duty_rate',
+                2.0000
+            );
+
+            $vatRate = config(
+                'purchase.tax.vat_rate',
+                19.2500
+            );
+
+            // 9. Créer le bon de commande
+            $purchaseOrder = RequestOrder::create([
+
+                'purchase_request_id' => $purchaseRequest->id,
+
+                'supplier_quote_id' => $quote->id,
+
+                'supplier_id' => $quote->supplier_id,
+
+                'order_date' => now()->toDateString(),
+
+                // Montant issu des articles approuvés.
+                'subtotal' => $subtotal,
+
+                'discount_amount' => 0,
+
+                'shipping_amount' => 0,
+
+                // Les taxes seront calculées à l'émission du PDF.
+                'tax_amount' => 0,
+
+                'total_amount' => $subtotal,
+
+                // Snapshot des taux fiscaux.
+                'excise_duty_rate_snapshot' => $exciseDutyRate,
+
+                'vat_rate_snapshot' => $vatRate,
+
+                'taxable_amount_snapshot' => null,
+
+                'excise_duty_amount_snapshot' => null,
+
+                'vat_amount_snapshot' => null,
+
+                'total_amount_snapshot' => null,
+
+                'tax_calculated_at' => null,
+
+                'status' => 'DRAFT',
+
+                'created_by' => auth()->id(),
+            ]);
+
+            // 10. Créer automatiquement les articles du bon de commande
+            $purchaseOrder->items()->createMany($itemsToCreate);
+
+            // 11. Générer les échéances de paiement
+            $requestOrderPaymentScheduleService
+                ->createFromQuote($purchaseOrder, $quote);
+
+            // 12. Retourner le bon de commande avec ses relations
+            return $purchaseOrder->load([
+                'items.purchaseRequestItem',
+                'paymentSchedules',
+            ]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Bon de commande créé avec succès.',
+            'data' => $purchaseOrder,
+        ], 201);
+
+    } catch (\Exception $e) {
+
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], 422);
+    }
+}
+
+
+
+public function Oldstore2(
+    StoreRequestOrderRequest $request,
+    RequestOrderPaymentScheduleService $requestOrderPaymentScheduleService
+) {
+    $validated = $request->validated();
+
+    try {
 
         $purchaseOrder = DB::transaction(function () use ($validated , $requestOrderPaymentScheduleService) {
 

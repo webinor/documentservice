@@ -39,6 +39,14 @@ class RequestOrderPaymentScheduleService
         }
 
         $totalAmount = (string) $purchaseOrder->total_amount;
+
+        // Vérifier que le montant total du bon de commande est positif.
+if (bccomp($totalAmount, '0.00', 2) <= 0) {
+    throw new InvalidArgumentException(
+        'Le montant total du bon de commande doit être supérieur à zéro.'
+    );
+}
+
         $allocatedAmount = '0.00';
 
         foreach ($installments as $index => $installment) {

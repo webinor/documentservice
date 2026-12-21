@@ -127,6 +127,8 @@ public function getSuppliersByIds(array $supplierIds): array
      */
     public function getSupplier(?int $supplierId): ?array
     {
+
+    
         if (!$supplierId || $supplierId <= 0) {
             return null;
         }
