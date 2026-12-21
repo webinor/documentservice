@@ -115,6 +115,18 @@ public function getSettlementAmount(
         );
     }
 
+
+    $hasFinancialTransaction = $this->financialTransactions()
+        ->where('transaction_type_code', 'PURCHASE_ADVANCE')
+        ->exists();
+
+    if ($hasFinancialTransaction) {
+
+    return 0;
+        
+    
+    }
+
     // return abs( $schedule->amount - $schedule->paid_amount ) ;
     return abs( $schedule->paid_amount ) ;
     // return (float) $schedule->amount;
