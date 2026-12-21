@@ -108,7 +108,7 @@ public function index($purchaseRequestId): JsonResponse
     */
     // $suppliersById = empty($supplierIds)
     //     ? []
-    //     : $this->supplierServiceClient->getSuppliersByIds($supplierIds);
+    //     : $this->supplierServiceClient->getSupplpiersByIds($supplierIds);
 
     /*
     |--------------------------------------------------------------------------

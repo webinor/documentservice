@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StorePurchaseReceiptRequest;
 use App\Models\Misc\Document;
 use App\Models\PurchaseReceipt;
 use App\Models\RequestOrder;
@@ -713,14 +714,17 @@ public function syncPaymentSchedules(
  * POST /api/documents/{document}/purchase-receipts
  */
 public function store(
-    Request $request,
+    // Request $request,
+    StorePurchaseReceiptRequest $request,
     $documentIdentifier,
     FileManager $fileManager
 ) {
-   $validated = $request->validate([
-    'reference' => ['nullable', 'string', 'max:255'],
-    'receipt' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
-]);
+//    $validated = $request->validate([
+//     'reference' => ['nullable', 'string', 'max:255'],
+//     'receipt' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
+// ]);
+
+  $validated = $request->validated();
 
     $document = Str::isUuid($documentIdentifier)
         ? Document::where('uuid', $documentIdentifier)->firstOrFail()

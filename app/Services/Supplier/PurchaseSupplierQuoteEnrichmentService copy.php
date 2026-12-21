@@ -43,7 +43,7 @@ class OldPurchaseSupplierQuoteEnrichmentService
 
         $suppliersById = empty($supplierIds)
             ? []
-            : $this->supplierServiceClient->getSuppliersByIds(
+            : $this->supplierServiceClient->getSupplipersByIds(
                 $supplierIds
             );
 
