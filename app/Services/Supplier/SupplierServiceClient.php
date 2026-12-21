@@ -156,6 +156,7 @@ public function getSuppliersByIds(array $supplierIds): array
                     'Impossible de récupérer le fournisseur.',
                     [
                         'supplier_id' => $supplierId,
+                        'http_message' => $response->body(),
                         'http_status' => $response->status(),
                     ]
                 );
