@@ -688,7 +688,7 @@ class PurchaseFinancialSummaryService
 
         $commitmentSummaries = [];
 
-        foreach ($commitments as $commitment) {
+        foreach ($commitments as $commitment) { ///////////////// a revoir apres
             $initialAmount = (float) $commitment->initial_amount;
 
             $approvedAmount = $commitment->approved_amount !== null
@@ -736,9 +736,39 @@ class PurchaseFinancialSummaryService
         $remainingToInvoice = $committedAmount - $invoiceAmount;
         $remainingToPay = $invoiceAmount - $paidAmount;
 
+        /*
+|--------------------------------------------------------------------------
+| Synthèse financière basée sur le bon de commande
+|--------------------------------------------------------------------------
+*/
+
+$committedAmount = (float) (
+    $requestOrderSummary['total_amount'] ?? 0
+);
+
+// Pour le moment, aucune facture fournisseur n'est encore intégrée.
+$invoiceAmount = 0.0;
+$invoiceCount = 0;
+
+// Montant restant à facturer.
+$remainingToInvoice = max(
+    0,
+    $committedAmount - $invoiceAmount
+);
+
+// Montant restant à payer.
+$remainingToPay = max(
+    0,
+    $invoiceAmount - $paidAmount
+);
+
         $financialDataComplete =
             $commitments->isNotEmpty()
             && $commitmentsWithoutApprovedAmount === 0;
+
+
+            $financialDataComplete = $requestOrderSummary !== null
+    && $committedAmount > 0;
 
         /*
         |--------------------------------------------------------------------------
