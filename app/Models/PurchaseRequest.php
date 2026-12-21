@@ -94,11 +94,11 @@ public function getSettlementAmount(
         ->first();
 
 
+          throw new Exception(json_encode($schedule));
 
     if ($transaction_type_code === 'PURCHASE_ADVANCE' || $transaction_type_code == "UNKNOWN" ) {
        
 
-//   throw new Exception(json_encode($schedule));
 
     
 

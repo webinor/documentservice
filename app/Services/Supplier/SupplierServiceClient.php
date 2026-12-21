@@ -58,7 +58,7 @@ public function getSuppliersByIds(array $supplierIds): array
 
     try {
         $response = Http::acceptJson()
-            ->timeout(5)
+            ->timeout(30)
             ->post($baseUrl . '/batch', [
                 'ids' => $supplierIds,
             ]);
@@ -69,7 +69,7 @@ public function getSuppliersByIds(array $supplierIds): array
                 [
                     'supplier_ids' => $supplierIds,
                     'http_status' => $response->status(),
-                    'http_message' => $response->body(),
+                    // 'http_message' => $response->body(),
 
                 ]
             );
@@ -150,7 +150,7 @@ public function getSuppliersByIds(array $supplierIds): array
 
         try {
             $response = Http::acceptJson()
-                ->timeout(3)
+                ->timeout(30)
                 ->get($baseUrl . '/' . $supplierId);
 
             if (!$response->successful()) {
@@ -158,7 +158,7 @@ public function getSuppliersByIds(array $supplierIds): array
                     'Impossible de récupérer le fournisseur.',
                     [
                         'supplier_id' => $supplierId,
-                        'http_message' => $response->body(),
+                        // 'http_message' => $response->body(),
                         'http_status' => $response->status(),
                     ]
                 );
