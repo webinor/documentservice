@@ -769,18 +769,19 @@ class PurchaseFinancialSummaryService
             'purchase_request_id' => (int) $purchaseRequest->id,
 
             'purchase_request' => [
-                // 'type' => $purchaseRequest->type ?? null,
-                // 'status' => $purchaseRequest->status,
-                // 'priority' => $purchaseRequest->priority,
-                  'type' => $this->translatePurchaseRequestType(
+                'type' => $purchaseRequest->type ?? null,
+                'status' => $purchaseRequest->status,
+                'priority' => $purchaseRequest->priority,
+
+                  'type_fr' => $this->translatePurchaseRequestType(
         $purchaseRequest->type ?? null
     ),
 
-    'status' => $this->translatePurchaseRequestStatus(
+    'status_fr' => $this->translatePurchaseRequestStatus(
         $purchaseRequest->status
     ),
 
-    'priority' => $this->translatePurchaseRequestPriority(
+    'priority_fr' => $this->translatePurchaseRequestPriority(
         $purchaseRequest->priority
     ),
 
