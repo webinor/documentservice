@@ -69,6 +69,8 @@ public function getSuppliersByIds(array $supplierIds): array
                 [
                     'supplier_ids' => $supplierIds,
                     'http_status' => $response->status(),
+                    'http_message' => $response->body(),
+
                 ]
             );
 
