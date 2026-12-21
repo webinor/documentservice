@@ -3,10 +3,12 @@
 namespace App\Services\Financial;
 
 use App\Models\FinancialTransaction;
+use App\Models\Misc\Document;
 use App\Models\PurchaseReceipt;
 use App\Models\PurchaseRequest;
 use App\Models\RequestOrder;
 use App\Models\RequestOrderPaymentSchedule;
+use App\Services\DepartmentServiceClient;
 use App\Services\Supplier\PurchaseSupplierQuoteEnrichmentService;
 use App\Services\Supplier\SupplierServiceClient;
 use App\Services\UserServiceClient;
@@ -21,16 +23,21 @@ class PurchaseFinancialSummaryService
     private PurchaseSupplierQuoteEnrichmentService $quoteEnrichmentService;
     private UserServiceClient $userServiceClient;
     private SupplierServiceClient $supplierServiceClient;
+    protected DepartmentServiceClient $departmentClient;
+
 
 
     public function __construct(
         PurchaseSupplierQuoteEnrichmentService $quoteEnrichmentService,
         UserServiceClient $userServiceClient,
-        SupplierServiceClient $supplierServiceClient
+        SupplierServiceClient $supplierServiceClient,
+        DepartmentServiceClient $departmentClient
+
     ) {
         $this->quoteEnrichmentService = $quoteEnrichmentService;
         $this->userServiceClient = $userServiceClient;
         $this->supplierServiceClient = $supplierServiceClient;
+        $this->departmentClient = $departmentClient;
 
     }
 
@@ -51,6 +58,8 @@ class PurchaseFinancialSummaryService
         $purchaseRequest = DB::table('purchase_requests')
             ->where('document_id', $documentId)
             ->first();
+
+        $document = Document::findOrFail($documentId);
 
         if (!$purchaseRequest) {
             return $this->emptySummary($documentId);
@@ -179,6 +188,13 @@ class PurchaseFinancialSummaryService
             ->sortByDesc('id')
             ->first();
 
+            $selectedQuoteSignatures = $selectedQuote
+    ? $this->getSelectedQuoteSignatures(
+        (int) $documentId,
+        (int) $selectedQuote->id
+    )
+    : [];
+
       
 
         /*
@@ -197,21 +213,28 @@ class PurchaseFinancialSummaryService
 
         $requestOrderSummary = null;
 
-                          /*
-    |--------------------------------------------------------------------------
-    | 3. Récupérer les fournisseurs en un seul appel groupé
-    |--------------------------------------------------------------------------
-    */
-    $supplierId = $selectedQuote->supplier_id;
-        // ? []
-        $supplier =  $this->supplierServiceClient->getSupplier($supplierId);
+        $selectedSupplier = null;
 
-        $selectedSupplier =  $supplier;
 
+  
         // throw new \Exception(json_encode($supplierId), 1);
 
 
         if ($selectedQuote) {
+
+                                /*
+    |--------------------------------------------------------------------------
+    | 3. Récupérer les fournisseurs en un seul appel groupé
+    |--------------------------------------------------------------------------
+    */
+    
+      $supplierId = $selectedQuote->supplier_id;
+
+    $selectedSupplier = $supplierId
+        ? $this->supplierServiceClient->getSupplier($supplierId)
+        : null;
+
+
             $requestOrder = RequestOrder::with('supplierQuote')
                 ->with(['items'])
                 ->where('supplier_quote_id', $selectedQuote->id)
@@ -242,7 +265,7 @@ class PurchaseFinancialSummaryService
                 $requestOrder->payment_summary = [
                     'payment_mode' => $requestOrder->payment_mode,
                     'payment_agent' => $paymentAgent,
-                    'supplier' => $supplier,
+                    'supplier' => $selectedSupplier,
                 ];
 
                 /*
@@ -727,6 +750,11 @@ class PurchaseFinancialSummaryService
             ? $quoteFiles->get($selectedQuote->id, collect())
             : collect();
 
+                     // Enrichir le service destinataire.
+    $departmentDetails = $this->departmentClient->resolveDepartment(
+        $document->actor_id
+    );
+
         /*
         |--------------------------------------------------------------------------
         | Réponse finale
@@ -741,12 +769,27 @@ class PurchaseFinancialSummaryService
             'purchase_request_id' => (int) $purchaseRequest->id,
 
             'purchase_request' => [
-                'type' => $purchaseRequest->type ?? null,
-                'status' => $purchaseRequest->status,
-                'priority' => $purchaseRequest->priority,
+                // 'type' => $purchaseRequest->type ?? null,
+                // 'status' => $purchaseRequest->status,
+                // 'priority' => $purchaseRequest->priority,
+                  'type' => $this->translatePurchaseRequestType(
+        $purchaseRequest->type ?? null
+    ),
+
+    'status' => $this->translatePurchaseRequestStatus(
+        $purchaseRequest->status
+    ),
+
+    'priority' => $this->translatePurchaseRequestPriority(
+        $purchaseRequest->priority
+    ),
 
                 'destination_service_id' =>
                     $purchaseRequest->destination_service_id,
+
+        
+
+                'destination_service' => $departmentDetails,
 
                 'requested_amount' => round($requestedAmountTotal, 2),
 
@@ -809,6 +852,15 @@ class PurchaseFinancialSummaryService
                         $selectedQuoteFiles
                     )
                     : null,
+
+                        // Signatures réellement apposées sur les fichiers du devis.
+    'signatures' => $selectedQuoteSignatures,
+
+    'signature_count' => count($selectedQuoteSignatures),
+
+    'is_signed' => count($selectedQuoteSignatures) > 0,
+
+
             ],
 
             'request_order' => $requestOrderSummary,
@@ -889,6 +941,317 @@ class PurchaseFinancialSummaryService
             ],
         ];
     }
+
+/**
+ * Récupère les signatures effectivement apposées
+ * sur les fichiers du devis fournisseur sélectionné,
+ * puis enrichit chaque signature avec les informations
+ * des utilisateurs concernés depuis le User Service.
+ */
+private function getSelectedQuoteSignatures(
+    int $documentId,
+    int $quoteId
+): array {
+    $signatures = DB::table('document_signatures as ds')
+        ->join(
+            'file_signatures as fs',
+            'fs.document_signature_id',
+            '=',
+            'ds.id'
+        )
+        ->join(
+            'files as f',
+            'f.id',
+            '=',
+            'fs.file_id'
+        )
+        ->where('ds.document_id', $documentId)
+        ->where('ds.signature_type', 'SUPPLIER_QUOTE')
+        ->whereNotNull('ds.signed_at')
+        ->whereNotNull('fs.signed_at')
+        ->where(
+            'f.model_type',
+            \App\Models\PurchaseSupplierQuote::class
+        )
+        ->where('f.model_id', $quoteId)
+        ->select([
+            'ds.id as document_signature_id',
+            'ds.document_id',
+            'ds.signature_type',
+            'ds.signed_by',
+            'ds.signed_at as document_signed_at',
+
+            'fs.id as file_signature_id',
+            'fs.user_id as signer_id',
+            'fs.signed_at as file_signed_at',
+            'fs.page',
+            'fs.x',
+            'fs.y',
+            'fs.width',
+            'fs.height',
+
+            'f.id as file_id',
+            'f.name as file_name',
+            'f.path as file_path',
+            'f.signed_path',
+        ])
+        ->orderBy('fs.signed_at')
+        ->get();
+
+    if ($signatures->isEmpty()) {
+        return [];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Récupération des identifiants des signataires
+    |--------------------------------------------------------------------------
+    */
+
+    $userIds = $signatures
+        ->flatMap(function ($signature) {
+            return [
+                $signature->signer_id,
+                $signature->signed_by,
+            ];
+        })
+        ->filter()
+        ->map(function ($id) {
+            return (int) $id;
+        })
+        ->unique()
+        ->values()
+        ->all();
+
+    /*
+    |--------------------------------------------------------------------------
+    | Récupération groupée des utilisateurs
+    |--------------------------------------------------------------------------
+    */
+
+    $usersById = [];
+
+    if (!empty($userIds)) {
+        try {
+            $users = $this->userServiceClient
+                ->getUsersSignatures($userIds);
+
+            foreach ($users as $user) {
+                $userId = data_get($user, 'user_id')
+                    ?? data_get($user, 'id')
+                    ?? data_get($user, 'user.id');
+
+                if ($userId !== null) {
+                    $usersById[(int) $userId] = $user;
+                }
+            }
+        } catch (\Throwable $exception) {
+            \Illuminate\Support\Facades\Log::warning(
+                'Impossible de récupérer les informations des signataires.',
+                [
+                    'document_id' => $documentId,
+                    'quote_id' => $quoteId,
+                    'user_ids' => $userIds,
+                    'error' => $exception->getMessage(),
+                ]
+            );
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Enrichissement des signatures
+    |--------------------------------------------------------------------------
+    */
+
+    return $signatures
+        ->map(function ($signature) use ($usersById) {
+            $signerId = $signature->signer_id !== null
+                ? (int) $signature->signer_id
+                : null;
+
+            $documentSignerId = $signature->signed_by !== null
+                ? (int) $signature->signed_by
+                : null;
+
+            return [
+                'document_signature_id' =>
+                    (int) $signature->document_signature_id,
+
+                'document_id' =>
+                    (int) $signature->document_id,
+
+                'signature_type' =>
+                    $signature->signature_type,
+
+                'signed_by' => $documentSignerId,
+
+                'document_signed_at' =>
+                    $signature->document_signed_at,
+
+                'document_signer' => $documentSignerId !== null
+                    ? ($usersById[$documentSignerId] ?? null)
+                    : null,
+
+                'file_signature_id' =>
+                    (int) $signature->file_signature_id,
+
+                'signer_id' => $signerId,
+
+                'signer' => $signerId !== null
+                    ? ($usersById[$signerId] ?? null)
+                    : null,
+
+                'file_signed_at' =>
+                    $signature->file_signed_at,
+
+                'file' => [
+                    'id' => (int) $signature->file_id,
+                    'name' => $signature->file_name,
+                    'path' => $signature->file_path,
+                    'signed_path' => $signature->signed_path,
+                ],
+
+                'position' => [
+                    'page' => $signature->page,
+                    'x' => $signature->x,
+                    'y' => $signature->y,
+                    'width' => $signature->width,
+                    'height' => $signature->height,
+                ],
+            ];
+        })
+        ->values()
+        ->toArray();
+}
+
+
+    /**
+ * Récupère les signatures effectivement apposées
+ * sur les fichiers du devis fournisseur sélectionné.
+ */
+private function oldGetSelectedQuoteSignatures(
+    int $documentId,
+    int $quoteId
+): array {
+    return DB::table('document_signatures as ds')
+        ->join(
+            'file_signatures as fs',
+            'fs.document_signature_id',
+            '=',
+            'ds.id'
+        )
+        ->join(
+            'files as f',
+            'f.id',
+            '=',
+            'fs.file_id'
+        )
+        ->where('ds.document_id', $documentId)
+        ->where('ds.signature_type', 'SUPPLIER_QUOTE')
+        ->whereNotNull('ds.signed_at')
+        ->whereNotNull('fs.signed_at')
+        ->where(
+            'f.model_type',
+            \App\Models\PurchaseSupplierQuote::class
+        )
+        ->where('f.model_id', $quoteId)
+        ->select([
+            'ds.id as document_signature_id',
+            'ds.document_id',
+            'ds.signature_type',
+            'ds.signed_by',
+            'ds.signed_at as document_signed_at',
+
+            'fs.id as file_signature_id',
+            'fs.user_id as signer_id',
+            'fs.signed_at as file_signed_at',
+            'fs.page',
+            'fs.x',
+            'fs.y',
+            'fs.width',
+            'fs.height',
+
+            'f.id as file_id',
+            'f.name as file_name',
+            'f.path as file_path',
+            'f.signed_path',
+        ])
+        ->orderBy('fs.signed_at')
+        ->get()
+        ->map(function ($signature) {
+            return [
+                'document_signature_id' => (int) $signature->document_signature_id,
+
+                'document_id' => (int) $signature->document_id,
+
+                'signature_type' => $signature->signature_type,
+
+                'signed_by' => $signature->signed_by !== null
+                    ? (int) $signature->signed_by
+                    : null,
+
+                'document_signed_at' => $signature->document_signed_at,
+
+                'file_signature_id' => (int) $signature->file_signature_id,
+
+                'signer_id' => $signature->signer_id !== null
+                    ? (int) $signature->signer_id
+                    : null,
+
+                'file_signed_at' => $signature->file_signed_at,
+
+                'file' => [
+                    'id' => (int) $signature->file_id,
+                    'name' => $signature->file_name,
+                    'path' => $signature->file_path,
+                    'signed_path' => $signature->signed_path,
+                ],
+
+                'position' => [
+                    'page' => $signature->page,
+                    'x' => $signature->x,
+                    'y' => $signature->y,
+                    'width' => $signature->width,
+                    'height' => $signature->height,
+                ],
+            ];
+        })
+        ->values()
+        ->toArray();
+}
+
+    private function translatePurchaseRequestType(?string $type): string
+{
+    return [
+        'INTERNAL' => 'Interne',
+        'EXTERNAL' => 'Externe',
+    ][$type] ?? ($type ?? 'Non défini');
+}
+
+private function translatePurchaseRequestStatus(?string $status): string
+{
+    return [
+        'DRAFT' => 'Brouillon',
+        'PENDING' => 'En attente',
+        'SUBMITTED' => 'Soumise',
+        'APPROVED' => 'Approuvée',
+        'REJECTED' => 'Rejetée',
+        'CANCELLED' => 'Annulée',
+        'IN_PROGRESS' => 'En cours',
+        'COMPLETED' => 'Terminée',
+    ][$status] ?? ($status ?? 'Non défini');
+}
+
+private function translatePurchaseRequestPriority(?string $priority): string
+{
+    return [
+        'LOW' => 'Basse',
+        'MEDIUM' => 'Moyenne',
+        'HIGH' => 'Haute',
+        'URGENT' => 'Urgente',
+    ][$priority] ?? ($priority ?? 'Non définie');
+}
 
     /**
      * Vérifie la présence des informations obligatoires d'un devis.
