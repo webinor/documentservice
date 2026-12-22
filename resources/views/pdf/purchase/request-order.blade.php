@@ -296,13 +296,13 @@
 
     <div class="supplier-header">
     <div class="supplier-name">
-        {{ $supplier['name'] ?: '-' }}
+        PRESTATAIRE : {{ $supplier['name'] ?: '-' }}
     </div>
 
     <div>
         {{-- ID : {{ $order->supplier_id ?: '-' }} --}}
         {{-- &nbsp;|&nbsp; --}}
-        Réf. : {{ $order->supplierQuote->reference ?: '-' }}
+        {{-- Réf. : {{ $order->supplierQuote->reference ?: '-' }} --}}
     </div>
 
  
