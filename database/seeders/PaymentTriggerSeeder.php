@@ -64,10 +64,18 @@ class PaymentTriggerSeeder extends Seeder
                 ],
                 [
                     'code' => 'RECEPTION',
-                    'label' => 'Paiement total à la réception du matériel',
+                    'label' => 'Paiement partiel à la réception',
                     'sequence' => 7,
                     'is_initial_payment' => false,
                 ],
+
+                [
+                    'code' => 'BALANCE_ON_RECEPTION',
+                    'label' => 'Solde à la réception',
+                    'sequence' => 7,
+                    'is_initial_payment' => false,
+                ],
+
                 [
                     'code' => 'INSTALLATION',
                     'label' => 'Paiement total après installation',

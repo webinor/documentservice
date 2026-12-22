@@ -6,7 +6,7 @@ interface PayableDocumentInterface
 {
     public function getSettlementActor(): array;
 
-    public function getSettlementAmount(string $transaction_type_code): float;
+    public function getSettlementAmount(string $transaction_type_code ,  $isDynamicAmount = false): float;
 
     public function getSettlementReason(string $transaction_type_code): string;
 

@@ -38,21 +38,51 @@ public function confirmPhysicalTransmission(
     Request $request,
     int $document
 ) {
+    // $validated = $request->validate([
+    //     'document_uuid' => ['required', 'uuid'],
+
+    //     'received_by' => ['required', 'integer', 'min:1'],
+    //     'received_by_employee_id' => ['required', 'integer', 'min:1'],
+    //     'received_by_role_id' => ['nullable', 'integer', 'min:1'],
+
+    //     'received_by_name' => ['required', 'string', 'max:255'],
+    //     'received_by_type' => ['required', 'string', 'max:100'],
+    //     'received_by_role' => ['nullable', 'string', 'max:255'],
+    //     'received_by_department' => ['nullable', 'string', 'max:255'],
+
+    //     'source' => ['required', 'string', 'max:100'],
+    //     'transaction_type_code' => ['required', 'string', 'max:100'],
+    // ]);
+
     $validated = $request->validate([
-        'document_uuid' => ['required', 'uuid'],
+    'document_uuid' => ['required', 'uuid'],
 
-        'received_by' => ['required', 'integer', 'min:1'],
-        'received_by_employee_id' => ['required', 'integer', 'min:1'],
-        'received_by_role_id' => ['nullable', 'integer', 'min:1'],
+    'received_by_source' => ['required', 'in:USER,SYSTEM'],
 
-        'received_by_name' => ['required', 'string', 'max:255'],
-        'received_by_type' => ['required', 'string', 'max:100'],
-        'received_by_role' => ['nullable', 'string', 'max:255'],
-        'received_by_department' => ['nullable', 'string', 'max:255'],
+    'received_by' => [
+        'nullable',
+        'required_if:received_by_source,USER',
+        'integer',
+        'min:1',
+    ],
 
-        'source' => ['required', 'string', 'max:100'],
-        'transaction_type_code' => ['required', 'string', 'max:100'],
-    ]);
+    'received_by_employee_id' => [
+        'nullable',
+        'required_if:received_by_source,USER',
+        'integer',
+        'min:1',
+    ],
+
+    'received_by_role_id' => ['nullable', 'integer', 'min:1'],
+
+    'received_by_name' => ['required', 'string', 'max:255'],
+    'received_by_type' => ['required', 'string', 'max:100'],
+    'received_by_role' => ['nullable', 'string', 'max:255'],
+    'received_by_department' => ['nullable', 'string', 'max:255'],
+
+    'source' => ['required', 'string', 'max:100'],
+    'transaction_type_code' => ['required', 'string', 'max:100'],
+]);
 
     $requestId = (string) Str::uuid();
 
@@ -67,7 +97,7 @@ public function confirmPhysicalTransmission(
             'document_id' => $document,
             'document_uuid' => $validated['document_uuid'],
             'received_by' => $validated['received_by'],
-            'received_by_employee_id' => $validated['received_by_employee_id'],
+            'received_by_employee_id' => $validated['received_by_employee_id'] ?? null,
             'received_by_role_id' => $validated['received_by_role_id'] ?? null,
             'received_by_role' => $validated['received_by_role'] ?? null,
             'received_by_department' => $validated['received_by_department'] ?? null,
@@ -183,7 +213,7 @@ public function confirmPhysicalTransmission(
 
                 // Identité de l'employé ayant réceptionné les justificatifs.
                 $receipt->physical_receipt_received_by_employee_id =
-                    $validated['received_by_employee_id'];
+                    $validated['received_by_employee_id'] ?? null;
 
                 $receipt->save();
 

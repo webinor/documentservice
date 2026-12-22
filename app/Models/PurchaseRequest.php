@@ -55,7 +55,8 @@ class PurchaseRequest extends Model implements PayableDocumentInterface
  * @return float
  */
 public function getSettlementAmount(
-    string $transaction_type_code
+    string $transaction_type_code,
+      $isDynamicAmount = false
 ): float {
 
 

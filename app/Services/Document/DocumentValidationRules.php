@@ -110,7 +110,21 @@ class DocumentValidationRules
                         'in:INTERNAL,EXTERNAL',
                     ],
 
-                                    'destination_service_id' => 'nullable|numeric',
+                                   'destination_service_id' => [
+    Rule::requiredIf(
+        $request->input('type') === 'INTERNAL'
+    ),
+    'nullable',
+    'integer',
+],
+
+'customer' => [
+    Rule::requiredIf(
+        $request->input('type') === 'EXTERNAL'
+    ),
+    'nullable',
+    'integer',
+],
 
                                     'priority' => [
                                         'nullable',

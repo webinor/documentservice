@@ -76,7 +76,8 @@ class FeeNote extends Model implements PayableDocumentInterface
         return ['actor_type' => $this->document->actor_type , 'actor_id' => $this->document->actor_id];
     }
 
-    public function getSettlementAmount(string $transaction_type_code = ""): float
+    public function getSettlementAmount(string $transaction_type_code = "",
+      $isDynamicAmount = false): float
     {
       
 

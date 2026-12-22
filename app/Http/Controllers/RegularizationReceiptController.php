@@ -67,24 +67,55 @@ public function confirmPhysicalTransmission(
     /*
      * 1. Validation du payload envoyé par le Workflow Service.
      */
+    // $validated = $request->validate([
+    //     'document_uuid' => ['required', 'uuid'],
+
+    //     // Identifiants de l'acteur
+    //     'received_by' => ['required', 'integer', 'min:1'],
+    //     'received_by_employee_id' => ['required', 'integer', 'min:1'],
+    //     'received_by_role_id' => ['nullable', 'integer', 'min:1'],
+
+    //     // Informations de l'acteur
+    //     'received_by_name' => ['required', 'string', 'max:255'],
+    //     'received_by_type' => ['required', 'string', 'max:100'],
+    //     'received_by_role' => ['nullable', 'string', 'max:255'],
+    //     'received_by_department' => ['nullable', 'string', 'max:255'],
+
+        // // Informations de l'opération
+        // 'source' => ['required', 'string', 'max:100'],
+        // 'transaction_type_code' => ['required', 'string', 'max:100'],
+    // ]);
+
     $validated = $request->validate([
         'document_uuid' => ['required', 'uuid'],
+    'received_by_source' => ['required', 'in:USER,SYSTEM'],
 
-        // Identifiants de l'acteur
-        'received_by' => ['required', 'integer', 'min:1'],
-        'received_by_employee_id' => ['required', 'integer', 'min:1'],
-        'received_by_role_id' => ['nullable', 'integer', 'min:1'],
+'received_by' => [
+    'nullable',
+    'required_if:received_by_source,USER',
+    'integer',
+    'min:1',
+],
 
-        // Informations de l'acteur
-        'received_by_name' => ['required', 'string', 'max:255'],
-        'received_by_type' => ['required', 'string', 'max:100'],
-        'received_by_role' => ['nullable', 'string', 'max:255'],
-        'received_by_department' => ['nullable', 'string', 'max:255'],
+'received_by_employee_id' => [
+    'nullable',
+    'required_if:received_by_source,USER',
+    'integer',
+    'min:1',
+],
 
-        // Informations de l'opération
+'received_by_role_id' => ['nullable', 'integer', 'min:1'],
+
+'received_by_name' => ['required', 'string', 'max:255'],
+'received_by_type' => ['required', 'string', 'max:100'],
+'received_by_role' => ['nullable', 'string', 'max:255'],
+'received_by_department' => ['nullable', 'string', 'max:255'],
+
+      // Informations de l'opération
         'source' => ['required', 'string', 'max:100'],
         'transaction_type_code' => ['required', 'string', 'max:100'],
-    ]);
+
+]);
 
     $requestId = (string) Str::uuid();
 
@@ -213,6 +244,58 @@ public function confirmPhysicalTransmission(
                     ],
                 ];
             }
+
+            /*
+ * 3.3.1. Empêcher une double confirmation.
+ */
+$allAlreadyReceived = $receipts->every(
+    fn ($receipt) => (bool) $receipt->physical_receipt_received
+);
+
+if ($allAlreadyReceived) {
+    Log::warning(
+        'Double confirmation physique ignorée.',
+        [
+            'request_id' => $requestId,
+            'document_id' => $documentModel->id,
+            'regularization_sheet_id' => $sheet->id,
+            'total_receipts' => $receipts->count(),
+            'received_by' => $validated['received_by'] ?? null,
+            'received_by_source' => $validated['received_by_source'],
+        ]
+    );
+
+    throw new Exception(json_encode([
+            'request_id' => $requestId,
+            'document_id' => $documentModel->id,
+            'regularization_sheet_id' => $sheet->id,
+            'total_receipts' => $receipts->count(),
+            'received_by' => $validated['received_by'] ?? null,
+            'received_by_source' => $validated['received_by_source'],
+        ]), 1);
+
+
+    return [
+    'http_status' => 200,
+    'body' => [
+        'success' => true,
+        'already_confirmed' => true,
+        'message' => 'La transmission physique a déjà été confirmée.',
+        'request_id' => $requestId,
+    ],
+];
+
+
+    return [
+        'http_status' => 409,
+        'body' => [
+            'success' => false,
+            'message' => 'La transmission physique a déjà été confirmée.',
+            'error_code' => 'PHYSICAL_TRANSMISSION_ALREADY_CONFIRMED',
+            'request_id' => $requestId,
+        ],
+    ];
+}
 
             /*
              * 3.4. Mettre à jour les justificatifs.

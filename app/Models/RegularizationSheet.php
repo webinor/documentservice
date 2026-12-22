@@ -132,7 +132,7 @@ public function receipts()
     }
 
     public function getSettlementAmount(
-        string $transaction_type_code = ""
+        string $transaction_type_code = "",$isDynamicAmount = false
     ): float {
 
 //"REGULARIZATION_ADVANCE","REGULARIZATION_SETTLEMENT"
@@ -155,12 +155,25 @@ public function receipts()
 
          $summary = app(RegularizationFinancialSummaryService::class)->build($this->document);
 
-        $totalRealExpenses = $summary["total_reel"];
+       
+
+        if ($isDynamicAmount) {
+
+           return (int)($summary['total_regulation']);
+
+        }
+
+         $totalRealExpenses = $summary["total_reel"];
 
 
         $totalAdvances = $summary["total_advance"];
 
-    // throw new \Exception(($totalRealExpenses + $totalAllowances - $totalAdvances), 1);
+
+        
+
+
+    throw new \Exception((json_encode($summary)), 1);
+    // throw new \Exception(($totalRealExpenses  - $totalAdvances), 1);
         
 
         /**

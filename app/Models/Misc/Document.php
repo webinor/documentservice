@@ -89,14 +89,16 @@ class Document extends Model
 
         $types = $workflow["transaction_types"] ?? [];
 
+        
         $status = (new DocumentStatusResolver())->resolve($types);
+        
 
-        // throw new Exception(json_encode($types), 1);
+        // throw new Exception(json_encode($child->getSettlementAmount($status , true)), 1);
 
 
         // $ui = (new DocumentStatusUIMapper())->map($status);
 
-        return $child->getSettlementAmount($status);
+        return $child->getSettlementAmount($status , true);
     }
 
     public function payments()

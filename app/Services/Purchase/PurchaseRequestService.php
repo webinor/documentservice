@@ -5,6 +5,7 @@ namespace App\Services\Purchase;
 use App\Models\Misc\Document;
 use App\Models\PurchaseRequest;
 use App\Models\PurchaseRequestItem;
+use Exception;
 
 class PurchaseRequestService
 {
@@ -12,6 +13,9 @@ class PurchaseRequestService
         Document $document,
         array $validated
     ): void {
+
+    // throw new Exception(json_encode($validated['customer']), 1);
+    
         $purchaseRequest = PurchaseRequest::create([
             'document_id' => $document->id,
 
@@ -24,6 +28,9 @@ class PurchaseRequestService
             'category' =>
                 $validated['category'] ?? null,
 
+             'client_id' =>
+                $validated['customer'] ?? null,
+
             'type' =>
                 $validated['type'] ?? "INTERNAL",
 
@@ -31,8 +38,7 @@ class PurchaseRequestService
             'priority' =>
                 $validated['priority'] ?? 'MEDIUM',
 
-            'requested_by' =>
-                request()->get('user')['id'],
+            'requested_by' => request()->get('user')['id'],
         ]);
 
         foreach (($validated['libelles'] ?? []) as $item) {
@@ -81,6 +87,9 @@ class PurchaseRequestService
 
             'category' =>
                 $validated['category'] ?? null,
+
+                  'client_id' =>
+                $validated['customer'] ?? null,
 
                  'type' =>
                 $validated['type'] ?? null,

@@ -137,7 +137,8 @@ class Mission extends Model implements PayableDocumentInterface
         return ['actor_type' => $this->document->actor_type , 'actor_id' => $this->document->actor_id];
     }
 
-    public function getSettlementAmount(string $transaction_type_code): float
+    public function getSettlementAmount(string $transaction_type_code,
+      $isDynamicAmount = false): float
     {
         return $this->calculateSettlementAmount($transaction_type_code);
     }
@@ -315,7 +316,7 @@ class Mission extends Model implements PayableDocumentInterface
         foreach ($employees as $employee) {
             $results[] = [
                 "employee_id" => $employee->id,
-                "amount" => $calculator->calculate($mission, $employee),
+                // "amount" => $calculator->calculate($mission, $employee),
             ];
         }
 
