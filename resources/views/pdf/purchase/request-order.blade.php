@@ -434,9 +434,9 @@
 
     {{-- MONTANT EN LETTRES --}}
     <div class="amount-words">
-        <strong>Arrêté le présent bon de commande à la somme de :</strong>
-        <br>
-        {{ $amountInWords }}.
+        Arrêté le présent bon de commande à la somme de :
+        {{-- <br> --}}
+      <strong>  {{ $amountInWords }}.</strong>
     </div>
 
 
