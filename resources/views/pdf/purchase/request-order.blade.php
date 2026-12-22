@@ -29,8 +29,9 @@
         }
 
         .logo {
-            max-width: 150px;
-            max-height: 75px;
+            /* max-width: 180px; */
+            min-width: 200px;
+            /* max-height: 90px; */
         }
 
         .company-name {
