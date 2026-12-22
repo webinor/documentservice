@@ -254,12 +254,12 @@
 
 <body>
 
-    {{-- @if($order->status === 'DRAFT') --}}
+    @if($order->status === 'DRAFT')
     <div class="draft-watermark">
         {{-- NON APPROUV&Eacute; --}}
         BROUILLON
     </div>
-    {{-- @endif --}}
+    @endif
 
     {{-- EN-TÊTE --}}
     <div class="header">
