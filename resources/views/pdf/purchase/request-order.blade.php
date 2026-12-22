@@ -284,14 +284,14 @@
     </div>
 
     <div class="document-reference">
-        <strong>BDC N&deg; :</strong>
-        {{ $order->order_number ?: 'BC-' . $order->id }}
+        <strong>BDC N&deg; :
+        {{ $order->order_number ?: 'BC-' . $order->id }}</strong>
         {{-- <br> --}}
 
-        <strong>Du :</strong>
+        <strong>Du :
         {{ $order->order_date
             ? $order->order_date->format('d/m/Y')
-            : '-' }}
+            : '-' }}</strong>
     </div>
 
     <div class="supplier-header">
