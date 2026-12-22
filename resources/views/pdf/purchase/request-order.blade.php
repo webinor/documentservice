@@ -376,28 +376,8 @@
     </div>
 
     <table class="totals-table">
-        <tr>
-            <td>Montant HT</td>
-            <td class="text-right">
-                {{ number_format($subtotal, 2, ',', ' ') }}
-            </td>
-        </tr>
 
-        <tr>
-            <td>Remise</td>
-            <td class="text-right">
-                 {{ number_format($discount, 2, ',', ' ') }}
-            </td>
-        </tr>
-
-        <tr>
-            <td>Base taxable</td>
-            <td class="text-right">
-                {{ number_format($taxableAmount, 2, ',', ' ') }}
-            </td>
-        </tr>
-
-        <tr>
+           <tr>
             <td>
                 Droits d'accises ({{ number_format($exciseRate, 2, ',', ' ') }} %)
             </td>
@@ -405,6 +385,29 @@
                 {{ number_format($exciseAmount, 2, ',', ' ') }}
             </td>
         </tr>
+
+        <tr>
+            <td>Montant HT</td>
+            <td class="text-right">
+                {{ number_format($subtotal, 2, ',', ' ') }}
+            </td>
+        </tr>
+
+        {{-- <tr>
+            <td>Remise</td>
+            <td class="text-right">
+                 {{ number_format($discount, 2, ',', ' ') }}
+            </td>
+        </tr> --}}
+
+        {{-- <tr>
+            <td>Base taxable</td>
+            <td class="text-right">
+                {{ number_format($taxableAmount, 2, ',', ' ') }}
+            </td>
+        </tr> --}}
+
+     
 
         <tr>
             <td>
@@ -415,15 +418,15 @@
             </td>
         </tr>
 
-        <tr>
+        {{-- <tr>
             <td>Frais de livraison</td>
             <td class="text-right">
                 {{ number_format($shipping, 2, ',', ' ') }}
             </td>
-        </tr>
+        </tr> --}}
 
         <tr class="total">
-            <td>MONTANT TOTAL TTC</td>
+            <td>MONTANT TTC</td>
             <td class="text-right">
                 {{ number_format($totalTtc, 2, ',', ' ') }}
                 {{ $currency }}
