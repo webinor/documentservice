@@ -5,29 +5,63 @@ namespace App\Services\Regularization;
 
 use App\Models\FinancialTransaction;
 use App\Models\Misc\Document;
+use App\Models\RegularizationSheet;
 use Exception;
+use Illuminate\Support\Facades\Log;
 
 class RegularizationFinancialSummaryService
 {
-    public function build(Document $document): array
+    public function build(RegularizationSheet $sheet): array
     {
         // $document = Document::with([
         //     'document_type',
         //     'regularization_sheet',
         // ])->findOrFail($documentId);
 
-        $document->load([
-            'document_type',
-            'regularization_sheet.items',
-        ]);
+          $sheet->loadMissing('items');
 
-        if ($document->document_type->slug !== 'fiche-a-regulariser') {
+    // $requestedAmount = (float) $sheet->items->sum(function ($item) {
+    //     return (float) ($item->planned_quantity ?? 1)
+    //         * (float) ($item->planned_amount ?? 0);
+    // });
 
-            throw new Exception('Document is not a regularization sheet.');
+    // $totalReel = (float) $sheet->items->sum(function ($item) {
+    //     return (float) ($item->actual_quantity ?? 1)
+    //         * (float) ($item->actual_amount ?? 0);
+    // });
+
+    Log::info('REGULARIZATION SUMMARY - RELATIONS LOADED');
+
+  
+
+    if (!$sheet) {
+        throw new Exception('Regularization sheet not found.');
+    }
+
+    Log::info('REGULARIZATION SUMMARY - SHEET FOUND');
+
+    $transactions = FinancialTransaction::where(
+        'transactable_type',
+        get_class($sheet)
+    )
+        ->where('transactable_id', $sheet->id)
+        ->where('status', 'PAID')
+        ->get();
+
+    Log::info('REGULARIZATION SUMMARY - TRANSACTIONS LOADED');
+
+        // if ($document->document_type->slug !== 'fiche-a-regulariser') {
+
+        //     throw new Exception('Document is not a regularization sheet.');
         
-        }
+        // }
 
-        $sheet = $document->regularization_sheet;
+        // $sheet = $document->regularization_sheet;
+        // $sheet = $document->regularization_sheet;
+
+if (!$sheet) {
+    throw new Exception('Regularization sheet not found.');
+}
 
         /**
          * Montant demandé sur la fiche

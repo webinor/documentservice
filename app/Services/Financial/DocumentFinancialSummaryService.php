@@ -50,7 +50,7 @@ class DocumentFinancialSummaryService
          */
         if ($document->document_type->slug == "fiche-a-regulariser") {
                       
-        return app(RegularizationFinancialSummaryService::class)->build($document);
+        return app(RegularizationFinancialSummaryService::class)->build($document->regularization_sheet);
         // throw new Exception("Document is a regularization.");
 
         }

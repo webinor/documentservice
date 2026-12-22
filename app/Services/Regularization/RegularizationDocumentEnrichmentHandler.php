@@ -116,8 +116,7 @@ protected TransactionInitiatorEnrichmentService $transactionInitiatorService;
         }
 
 
-        $document->regularization_sheet->should_regularize = $document->dynamic_amount !== $document->actual_amount ? 1 : 0 ;
-
+// $document->regularization_sheet->should_regularize =   (float) $document->dynamic_amount !== (float) $document->actual_amount ? 1 : 0;
 
         /*
         |--------------------------------------------------------------------------
@@ -157,13 +156,13 @@ protected TransactionInitiatorEnrichmentService $transactionInitiatorService;
         $settlement = collect($document->transactions)
     ->firstWhere('transaction_type_code', 'REGULARIZATION_SETTLEMENT');
 
-    $document->is_regularized = false;
-if ($settlement) {
-    // Transaction trouvée
+//     $document->is_regularized = false;
+// if ($settlement) {
+//     // Transaction trouvée
 
-    $document->is_regularized = true;
+//     $document->is_regularized = true;
     
-    }
+//     }
     // throw new \Exception("Error Processing Request", 1);
 
         /*

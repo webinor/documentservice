@@ -4,9 +4,6 @@ namespace App\Services\Mission;
 
 use App\Models\Misc\Document;
 use App\Services\Financial\PurchaseFinancialSummaryService;
-use App\Services\Regularization\NoteFinancialSummaryService;
-use App\Services\Regularization\RegularizationFinancialSummaryService;
-use App\Services\Regularization\TaxiFinancialSummaryService;
 use Exception;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;

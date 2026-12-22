@@ -153,13 +153,20 @@ public function receipts()
 
 
 
-         $summary = app(RegularizationFinancialSummaryService::class)->build($this->document);
+
+         $summary = //['total_regulation' => 2000, 'total_reel' => 2000 , 'total_advance' => 1000];
+         
+         app(RegularizationFinancialSummaryService::class)->build($this);
+
 
        
 
         if ($isDynamicAmount) {
 
-           return (int)($summary['total_regulation']);
+// throw new \Exception(json_encode($summary), 1);
+
+
+           return (float)($summary['total_regulation']);
 
         }
 
@@ -172,7 +179,7 @@ public function receipts()
         
 
 
-    throw new \Exception((json_encode($summary)), 1);
+    // throw new \Exception((json_encode($summary)), 1);
     // throw new \Exception(($totalRealExpenses  - $totalAdvances), 1);
         
 
