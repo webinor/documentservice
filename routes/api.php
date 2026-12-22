@@ -331,7 +331,8 @@ Route::prefix('expense-limits')->group(function () {
          * 📌 DocumentController
          */
         Route::controller(DocumentController::class)->group(function () {
-            Route::get("/by-ids", "getDocumentsByIds");
+            // Route::get("/by-ids", "getDocumentsByIds");
+            Route::post("/by-ids", "getDocumentsByIds");
             Route::get("/{id}/available-actions", "getAvailableActions");
             Route::get("/{documentId}/attachments", "getAttachments");
             Route::get("/search", "searchDocumentByReference");
