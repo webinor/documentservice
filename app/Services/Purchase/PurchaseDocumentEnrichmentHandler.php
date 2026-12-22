@@ -35,10 +35,17 @@ public function enrich(Document $document, array $base): array
     if ($purchaseRequest) {
 
         // Charger les articles de la demande d'achat.
-        $purchaseRequest->purchase_request_items =
-            PurchaseRequestItem::wherePurchaseRequestId(
-                $purchaseRequest->id
-            )->get();
+        // $purchaseRequest->purchase_request_items =
+        //     PurchaseRequestItem::wherePurchaseRequestId(
+        //         $purchaseRequest->id
+        //     )->get();
+
+        $purchaseRequest->setRelation(
+    'purchase_request_items',
+    PurchaseRequestItem::wherePurchaseRequestId(
+        $purchaseRequest->id
+    )->get()
+);
 
         // Charger le bon de commande et ses relations.
         $purchaseRequest->load([

@@ -220,10 +220,46 @@
             padding: 10px;
             color: #777;
         }
+
+      .supplier-header {
+    margin-top: 6px;
+    text-align: right;
+    font-size: 8px;
+    line-height: 1.3;
+    color: #555;
+}
+
+.supplier-name {
+    font-size: 10px;
+    font-weight: bold;
+    color: #1c3655;
+    margin-bottom: 2px;
+}
+
+.draft-watermark {
+    position: fixed;
+    top: 35%;
+    left: 10%;
+    width: 80%;
+    text-align: center;
+    font-size: 70px;
+    font-weight: bold;
+    color: rgba(180, 0, 0, 0.13);
+    transform: rotate(-15deg);
+    z-index: -1000;
+    letter-spacing: 8px;
+}
     </style>
 </head>
 
 <body>
+
+    {{-- @if($order->status === 'DRAFT') --}}
+    <div class="draft-watermark">
+        {{-- NON APPROUV&Eacute; --}}
+        BROUILLON
+    </div>
+    {{-- @endif --}}
 
     {{-- EN-TÊTE --}}
     <div class="header">
@@ -241,67 +277,44 @@
                     </div>
                 </td>
 
-                <td width="55%">
-                    <div class="document-title">
-                        BON DE COMMANDE
-                    </div>
 
-                    <div class="document-reference">
-                        <strong>Référence :</strong>
-                        {{ $order->order_number ?: 'BC-' . $order->id }}
-                        <br>
+                <td width="55%" style="vertical-align: top;">
+    <div class="document-title">
+        BON DE COMMANDE
+    </div>
 
-                        <strong>Date :</strong>
-                        {{ $order->order_date
-                            ? $order->order_date->format('d/m/Y')
-                            : '-' }}
-                    </div>
-                </td>
+    <div class="document-reference">
+        <strong>BDC N&deg; :</strong>
+        {{ $order->order_number ?: 'BC-' . $order->id }}
+        {{-- <br> --}}
+
+        <strong>Du :</strong>
+        {{ $order->order_date
+            ? $order->order_date->format('d/m/Y')
+            : '-' }}
+    </div>
+
+    <div class="supplier-header">
+    <div class="supplier-name">
+        {{ $supplier['name'] ?: '-' }}
+    </div>
+
+    <div>
+        {{-- ID : {{ $order->supplier_id ?: '-' }} --}}
+        {{-- &nbsp;|&nbsp; --}}
+        Réf. : {{ $order->supplierQuote->reference ?: '-' }}
+    </div>
+
+ 
+</div>
+</td>
+
             </tr>
         </table>
     </div>
 
 
     {{-- INFORMATIONS FOURNISSEUR --}}
-    <div class="section-title">
-        FOURNISSEUR / PRESTATAIRE
-    </div>
-
-    <table class="info-table">
-        <tr>
-            <td>
-                <div class="label">Nom du fournisseur</div>
-                <div class="value">
-                    {{ $order->supplier_name ?: '-' }}
-                </div>
-            </td>
-
-            <td>
-                <div class="label">Identifiant fournisseur</div>
-                <div class="value">
-                    {{ $order->supplier_id ?: '-' }}
-                </div>
-            </td>
-        </tr>
-
-        <tr>
-            <td>
-                <div class="label">Référence fournisseur</div>
-                <div class="value">
-                    {{ $order->supplier_reference ?: '-' }}
-                </div>
-            </td>
-
-            <td>
-                <div class="label">Date de livraison prévue</div>
-                <div class="value">
-                    {{ $order->expected_delivery_date
-                        ? $order->expected_delivery_date->format('d/m/Y')
-                        : '-' }}
-                </div>
-            </td>
-        </tr>
-    </table>
 
 
     {{-- ARTICLES --}}
@@ -332,7 +345,7 @@
                     </td>
 
                     <td class="text-center">
-                        {{ number_format((float) $item->quantity, 3, ',', ' ') }}
+                        {{ number_format((float) $item->quantity, 0, ',', ' ') }}
                     </td>
 
                     <td class="text-right">
@@ -372,7 +385,7 @@
         <tr>
             <td>Remise</td>
             <td class="text-right">
-                - {{ number_format($discount, 2, ',', ' ') }}
+                 {{ number_format($discount, 2, ',', ' ') }}
             </td>
         </tr>
 
@@ -474,10 +487,10 @@
                 <tr>
                     <th>N°</th>
                     <th>Échéance</th>
-                    <th>Déclencheur</th>
+                    {{-- <th>Déclencheur</th> --}}
                     <th>Pourcentage</th>
                     <th>Montant HT</th>
-                    <th>Date prévue</th>
+                    {{-- <th>Date prévue</th> --}}
                 </tr>
             </thead>
 
@@ -492,9 +505,9 @@
                             {{ $schedule->label ?: '-' }}
                         </td>
 
-                        <td>
+                        {{-- <td>
                             {{ $schedule->trigger_type ?: '-' }}
-                        </td>
+                        </td> --}}
 
                         <td class="text-right">
                             {{ number_format((float) $schedule->percentage, 2, ',', ' ') }} %
@@ -505,11 +518,11 @@
                             {{ $currency }}
                         </td>
 
-                        <td class="text-center">
+                        {{-- <td class="text-center">
                             {{ $schedule->due_date
                                 ? $schedule->due_date->format('d/m/Y')
                                 : '-' }}
-                        </td>
+                        </td> --}}
                     </tr>
                 @endforeach
             </tbody>

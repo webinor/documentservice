@@ -3,14 +3,22 @@
 namespace App\Services\Purchase;
 
 use App\Models\RequestOrder;
+use App\Services\Supplier\SupplierServiceClient;
+use Exception;
 
 class RequestOrderPdfDataBuilder
 {
     protected $amountToWords;
+    private SupplierServiceClient $supplierServiceClient;
 
-    public function __construct(FrenchAmountToWords $amountToWords)
+
+        
+    public function __construct(FrenchAmountToWords $amountToWords ,SupplierServiceClient $supplierServiceClient )
     {
         $this->amountToWords = $amountToWords;
+        $this->supplierServiceClient = $supplierServiceClient;
+        
+        
     }
 
     public function build(RequestOrder $requestOrder): array
@@ -18,6 +26,7 @@ class RequestOrderPdfDataBuilder
         $requestOrder->load([
             'items',
             'paymentSchedules',
+            'supplierQuote'
         ]);
 
         $subtotal = $requestOrder->items->sum(function ($item) {
@@ -29,6 +38,21 @@ class RequestOrderPdfDataBuilder
         $logoPath = public_path(
             config('purchase.pdf.logo', 'images/logo-cas.png')
         );
+
+         
+      $supplierId = $requestOrder->supplierQuote ? $requestOrder->supplierQuote->supplier_id : null;
+
+     
+
+          $supplier = $supplierId
+        ? $this->supplierServiceClient->getSupplier($supplierId)
+        : null;
+
+      
+        // throw new Exception(json_encode($requestOrder->supplierQuote), 1);
+        
+  
+
 
         return [
             'order' => $requestOrder,
@@ -54,6 +78,8 @@ class RequestOrderPdfDataBuilder
             'vatAmount' => (float) $requestOrder->vat_amount_snapshot,
 
             'totalTtc' => $totalTtc,
+
+            'supplier' => $supplier,
 
             'amountInWords' => $this->amountToWords->convert($totalTtc),
 

@@ -42,6 +42,7 @@ class RequestOrderPdfController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Une erreur est survenue lors de la génération du bon de commande.',
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
