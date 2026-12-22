@@ -29,19 +29,19 @@
         }
 
         .logo {
-            /* max-width: 180px; */
-            min-width: 200px;
+            max-width: 180px;
+            min-width: 180px;
             /* max-height: 90px; */
         }
 
         .company-name {
-            font-size: 17px;
+            font-size: 30px;
             font-weight: bold;
             color: #1c3655;
         }
 
         .company-info {
-            font-size: 8px;
+            font-size: 20px;
             color: #666;
         }
 
@@ -108,7 +108,7 @@
         .items-table td {
             border: 1px solid #d8dde3;
             padding: 7px 5px;
-            font-size: 9px;
+            font-size: 13px;
         }
 
         .text-left {
@@ -274,9 +274,9 @@
                         <div class="company-name">CAS</div>
                     @endif
 
-                    <div class="company-info">
+                    {{-- <div class="company-info">
                         Cameroun Assistance Sanitaire
-                    </div>
+                    </div> --}}
                 </td>
 
 
@@ -351,11 +351,11 @@
                     </td>
 
                     <td class="text-right">
-                        {{ number_format((float) $item->unit_price, 2, ',', ' ') }}
+                        {{ number_format((float) $item->unit_price, 0, ',', ' ') }}
                     </td>
 
                     <td class="text-right">
-                        {{ number_format((float) $item->total_amount, 2, ',', ' ') }}
+                        {{ number_format((float) $item->total_amount, 0, ',', ' ') }}
                     </td>
                 </tr>
             @endforeach
