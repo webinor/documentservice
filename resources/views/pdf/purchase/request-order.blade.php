@@ -189,6 +189,7 @@
         .signature-title {
             font-weight: bold;
             color: #1c3655;
+            text-decoration: underline;
         }
 
         .signature-space {
@@ -545,7 +546,7 @@
     {{-- SIGNATURES --}}
     <table class="signature-table">
         <tr>
-            <td>
+            {{-- <td>
                 <div class="signature-title">
                     LE FOURNISSEUR
                 </div>
@@ -553,16 +554,16 @@
                 <div class="signature-space"></div>
 
                 <span class="muted">Nom, signature et cachet</span>
-            </td>
+            </td> --}}
 
             <td>
                 <div class="signature-title">
-                    POUR CAS
+                    La Direction
                 </div>
 
                 <div class="signature-space"></div>
 
-                <span class="muted">Nom, signature et cachet</span>
+                {{-- <span class="muted">Nom, signature et cachet</span> --}}
             </td>
         </tr>
     </table>
