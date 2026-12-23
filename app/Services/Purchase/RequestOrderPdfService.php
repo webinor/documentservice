@@ -29,31 +29,46 @@ class RequestOrderPdfService
                 ->firstOrFail();
 
             // Les taxes sont calculées une seule fois.
-            if (!$lockedOrder->tax_calculated_at) {
+            // if (!$lockedOrder->tax_calculated_at) {
 
-                $lockedOrder->load('items');
+            //     $lockedOrder->load('items');
 
-                if ($lockedOrder->items->isEmpty()) {
-                    throw new RuntimeException(
-                        'Impossible de générer un bon de commande sans article.'
-                    );
-                }
+            //     if ($lockedOrder->items->isEmpty()) {
+            //         throw new RuntimeException(
+            //             'Impossible de générer un bon de commande sans article.'
+            //         );
+            //     }
 
-                $subtotal = $lockedOrder->items->sum(function ($item) {
-                    return (float) $item->total_amount;
-                });
+            //     $subtotal = $lockedOrder->items->sum(function ($item) {
+            //         return (float) $item->total_amount;
+            //     });
 
-                $taxSnapshots = $this->taxCalculator->calculate(
-                    $lockedOrder,
-                    $subtotal
-                );
+            //     $taxSnapshots = $this->taxCalculator->calculate(
+            //         $lockedOrder,
+            //         $subtotal
+            //     );
 
-                $lockedOrder->fill($taxSnapshots);
+            //     $lockedOrder->fill($taxSnapshots);
 
-                $lockedOrder->tax_calculated_at = now();
+            //     $lockedOrder->tax_calculated_at = now();
 
-                $lockedOrder->save();
-            }
+            //     $lockedOrder->save();
+            // }
+
+            $requestOrder->refresh();
+
+if (
+    $requestOrder->tax_calculated_at === null
+    || $requestOrder->total_amount_snapshot === null
+    || $requestOrder->taxable_amount_snapshot === null
+    || $requestOrder->vat_amount_snapshot === null
+    || $requestOrder->excise_duty_amount_snapshot === null
+) {
+    throw new \RuntimeException(
+        'Les informations fiscales du bon de commande sont incomplètes. Le PDF ne peut pas être généré.'
+    );
+}
+
         }, 3);
 
         // Recharge les snapshots après la transaction.

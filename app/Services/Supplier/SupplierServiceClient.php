@@ -96,11 +96,13 @@ public function getSuppliersByIds(array $supplierIds): array
 
             $supplierId = (int) $supplier['id'];
 
-            $indexedSuppliers[$supplierId] = [
-                'id' => $supplierId,
-                'name' => $supplier['name'] ?? null,
-                'dueDate' => $supplier['dueDate'] ?? null,
-            ];
+            $indexedSuppliers[$supplierId] = $supplier;
+            
+            // [
+            //     'id' => $supplierId,
+            //     'name' => $supplier['name'] ?? null,
+            //     'dueDate' => $supplier['dueDate'] ?? null,
+            // ];
         }
 
         return $indexedSuppliers;
@@ -171,6 +173,8 @@ public function getSuppliersByIds(array $supplierIds): array
             if (!is_array($supplier)) {
                 return null;
             }
+
+            return $supplier;
 
             return [
                 'id' => isset($supplier['id'])

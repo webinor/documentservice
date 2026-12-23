@@ -19,7 +19,11 @@ class RequestOrderItem extends Model
         'specification',
         'unit',
         'quantity',
+        'received_quantity',
+          'total_ht',
         'unit_price',
+        'actual_unit_price',
+        'total_received_amount',
         'discount_amount',
         'tax_rate',
         'tax_amount',
@@ -28,13 +32,28 @@ class RequestOrderItem extends Model
     ];
 
     protected $casts = [
+        // 'quantity' => 'decimal:3',
         'quantity' => 'integer',
-        'unit_price' => 'integer',
+        'received_quantity' => 'integer',
+        'unit_price' => 'decimal:2',
+        'actual_unit_price' => 'decimal:2',
+         'total_ht' => 'decimal:2',
+        'total_received_amount' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'tax_rate' => 'decimal:4',
         'tax_amount' => 'decimal:2',
         'total_amount' => 'decimal:2',
+        'position' => 'integer',
     ];
+
+    // protected $casts = [
+    //     'quantity' => 'integer',
+    //     'unit_price' => 'integer',
+    //     'discount_amount' => 'decimal:2',
+    //     'tax_rate' => 'decimal:4',
+    //     'tax_amount' => 'decimal:2',
+    //     'total_amount' => 'decimal:2',
+    // ];
 
     /**
      * Bon de commande auquel appartient la ligne.

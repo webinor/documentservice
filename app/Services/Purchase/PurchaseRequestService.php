@@ -34,6 +34,8 @@ class PurchaseRequestService
             'type' =>
                 $validated['type'] ?? "INTERNAL",
 
+            'case_number' => $validated['case_number'] ?? null,
+
             
             'priority' =>
                 $validated['priority'] ?? 'MEDIUM',
@@ -93,6 +95,9 @@ class PurchaseRequestService
 
                  'type' =>
                 $validated['type'] ?? null,
+
+            'case_number' => $validated['case_number'] ?? null,
+
 
             'priority' =>
                 $validated['priority'] ?? 'MEDIUM',

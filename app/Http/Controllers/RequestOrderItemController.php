@@ -6,247 +6,368 @@ use App\Http\Requests\StoreRequestOrderItemRequest;
 use App\Http\Requests\UpdateRequestOrderItemRequest;
 use App\Models\RequestOrder;
 use App\Models\RequestOrderItem;
+use App\Services\Purchase\RequestOrderFinancialService;
+use App\Services\RequestOrderPaymentScheduleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use Throwable;
 
 class RequestOrderItemController extends Controller
 {
+    protected $financialService;
+
+    protected $paymentScheduleService;
+
+    public function __construct(
+        RequestOrderFinancialService $financialService,
+        RequestOrderPaymentScheduleService $paymentScheduleService
+    ) {
+        $this->financialService = $financialService;
+        $this->paymentScheduleService = $paymentScheduleService;
+    }
+
     /**
-     * Liste les articles d'un bon de commande.
-     *
-     * @param RequestOrder $requestOrder
-     * @return JsonResponse
+     * Liste les articles d'un BC.
      */
-
-    /**
- * Liste les articles d'un bon de commande
- * ainsi que ses échéances de paiement.
- *
- * @param RequestOrder $requestOrder
- * @return JsonResponse
- */
-public function index(RequestOrder $requestOrder)
-{
-    $requestOrder->load(['initialPaymentSchedule', 'paymentSchedules']);
-
-    $items = $requestOrder->items()->get();
-
-    return response()->json([
-        'success' => true,
-        'data' => $items,
-        'request_order' => $requestOrder,
-    ]);
-}
-
-    public function Oldindex(RequestOrder $requestOrder)
+    public function index(RequestOrder $requestOrder): JsonResponse
     {
-        $items = $requestOrder->items()->get();
+        $requestOrder->load([
+            'items.purchaseRequestItem',
+            'paymentSchedules',
+        ]);
 
         return response()->json([
             'success' => true,
-            'data' => $items,
-            'request_order' => $requestOrder
+            'data' => $requestOrder->items,
         ]);
     }
 
+    /**
+     * Vérifie que le BC est encore modifiable.
+     *
+     * tax_calculated_at indique le dernier calcul fiscal.
+     * Ce champ ne signifie pas que le BC a été émis.
+     */
     private function ensureOrderIsEditable(RequestOrder $requestOrder)
-{
-    if ($requestOrder->tax_calculated_at !== null) {
-        abort(409, 'Ce bon de commande a déjà été émis. Ses articles ne sont plus modifiables.');
-    }
-}
-
-    /**
-     * Enregistre un nouvel article dans un bon de commande.
-     *
-     * @param StoreRequestOrderItemRequest $request
-     * @param RequestOrder $requestOrder
-     * @return JsonResponse
-     */
-    public function store(
-    StoreRequestOrderItemRequest $request,
-    RequestOrder $requestOrder
-) {
-
-// return $requestOrder;
-    $validated = $request->validated();
-
-    $quantity = (int) ($validated['quantity'] ?? 1);
-    $unitPrice = (int) ($validated['unit_price'] ?? 0);
-
-    $item = $requestOrder->items()->create([
-        'designation' => $validated['designation'] ?? '',
-        'quantity' => $quantity,
-        'unit_price' => $unitPrice,
-        'total_amount' => $quantity * $unitPrice,
-    ]);
-
-    return response()->json([
-        'success' => true,
-        'message' => 'Ligne ajoutée au bon de commande.',
-        'data' => $item,
-    ], 201);
-}
-
-    /**
-     * Affiche un article du bon de commande.
-     *
-     * @param RequestOrder $requestOrder
-     * @param RequestOrderItem $requestOrderItem
-     * @return JsonResponse
-     */
-    public function show(
-        RequestOrder $requestOrder,
-        RequestOrderItem $requestOrderItem
-    ) {
-        $item = $requestOrder->items()
-            ->findOrFail($requestOrderItem->id);
-
-        return response()->json([
-            'success' => true,
-            'data' => $item,
-        ]);
-    }
-
-    /**
- * Met à jour un article du bon de commande.
- *
- * @param UpdateRequestOrderItemRequest $request
- * @param RequestOrder $requestOrder
- * @param RequestOrderItem $item
- * @return JsonResponse
- */
-public function update(
-    UpdateRequestOrderItemRequest $request,
-    RequestOrder $requestOrder,
-    RequestOrderItem $item
-) {
-    $validated = $request->validated();
-
-
-    $this->ensureOrderIsEditable($requestOrder);
-
-    DB::transaction(function () use (
-        $item,
-        $validated,
-        $requestOrder
-    ) {
-        $quantity = array_key_exists('quantity', $validated)
-            ? (float) $validated['quantity']
-            : (float) $item->quantity;
-
-        $unitPrice = array_key_exists('unit_price', $validated)
-            ? (float) $validated['unit_price']
-            : (float) $item->unit_price;
-
-        $receivedQuantity = array_key_exists('received_quantity', $validated)
-            ? (float) $validated['received_quantity']
-            : (float) $item->received_quantity;
-
-        $actualUnitPrice = array_key_exists('actual_unit_price', $validated)
-            ? (float) $validated['actual_unit_price']
-            : (float) $item->actual_unit_price;
-
-        $item->fill($validated);
-
-        $item->quantity = $quantity;
-        $item->unit_price = $unitPrice;
-        $item->received_quantity = $receivedQuantity;
-        $item->actual_unit_price = $actualUnitPrice;
-
-        // Montant total de l'article commandé.
-        $item->total_amount = $quantity * $unitPrice;
-
-        // Montant total réellement réceptionné.
-        $item->total_received_amount = $receivedQuantity * $actualUnitPrice;
-
-        $item->save();
-
-        if (
-            array_key_exists('quantity', $validated) ||
-            array_key_exists('unit_price', $validated)
-        ) {
-            // Recalcul du montant total du bon de commande.
-            $requestOrder->total_amount = $requestOrder->items()
-                ->sum('total_amount');
-
-            $requestOrder->save();
+    {
+        if ($requestOrder->status !== 'DRAFT') {
+            abort(
+                409,
+                'Ce bon de commande n’est plus en brouillon. Ses articles ne sont plus modifiables.'
+            );
         }
-    });
+    }
 
-    return response()->json([
-        'success' => true,
-        'message' => 'Article modifié avec succès.',
-        'data' => $item->fresh(),
-    ]);
-}
     /**
-     * Met à jour un article du bon de commande.
-     *
-     * @param UpdateRequestOrderItemRequest $request
-     * @param RequestOrder $requestOrder
-     * @param RequestOrderItem $requestOrderItem
-     * @return JsonResponse
+     * Vérifie que la ligne appartient au BC demandé.
      */
-    public function Oldupdate(
-        UpdateRequestOrderItemRequest $request,
+    private function ensureItemBelongsToOrder(
         RequestOrder $requestOrder,
         RequestOrderItem $item
     ) {
-        // $item = $requestOrder->items()
-        //     ->findOrFail($item->id);
+        if ((int) $item->request_order_id !== (int) $requestOrder->id) {
+            abort(404, 'Cet article n’appartient pas à ce bon de commande.');
+        }
+    }
 
-        // return $item;
+    /**
+     * Vérifie qu'aucune réception ne bloque une modification financière.
+     */
+    private function ensureItemHasNoReception(RequestOrderItem $item)
+    {
+        if (
+            (int) $item->received_quantity > 0
+            || $item->receipts()->exists()
+        ) {
+            abort(
+                409,
+                'Cet article a déjà fait l’objet d’une réception. Sa quantité et son prix ne peuvent plus être modifiés.'
+            );
+        }
+    }
+
+    /**
+     * Ajoute un article au BC.
+     */
+    public function store(
+        StoreRequestOrderItemRequest $request,
+        RequestOrder $requestOrder
+    ): JsonResponse {
         $validated = $request->validated();
 
-        DB::transaction(function () use ($item, $validated) {
-            $quantity = array_key_exists('quantity', $validated)
-                ? (int) $validated['quantity']
-                : (int) $item->quantity;
+        try {
+            $item = DB::transaction(function () use (
+                $validated,
+                $requestOrder
+            ) {
+                $order = RequestOrder::whereKey($requestOrder->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $unitPrice = array_key_exists('unit_price', $validated)
-                ? (int) $validated['unit_price']
-                : (int) $item->unit_price;
+                $this->ensureOrderIsEditable($order);
 
-            $item->fill($validated);
+                /*
+                 * Vérification des échéances avant toute modification
+                 * du montant financier du BC.
+                 */
+                $this->assertSchedulesCanBeRecalculated($order);
 
-            $item->quantity = $quantity;
-            $item->unit_price = $unitPrice;
-            // $item->total = $quantity * $unitPrice;
+                $lastPosition = (int) $order->items()
+                    ->max('position');
 
-            $item->save();
-        });
+                $item = $order->items()->create([
+                    'designation' => $validated['designation'] ?? null,
+                    'quantity' => $validated['quantity'] ?? '1.000',
+                    'unit_price' => $validated['unit_price'] ?? '0.00',
+                    'discount_amount' => '0.00',
+                    'received_quantity' => 0,
+                    'actual_unit_price' => '0.00',
+                    'total_received_amount' => '0.00',
+                    'tax_rate' => '0.0000',
+                    'tax_amount' => '0.00',
+                    'total_ht' => '0.00',
+                    'total_amount' => '0.00',
+                    'position' => $lastPosition + 1,
+                ]);
+
+                $this->financialService->recalculate($order);
+
+                $this->paymentScheduleService->recalculateAmounts($order);
+
+                return $item->fresh();
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Article ajouté au bon de commande.',
+                'data' => $item,
+                'financial_summary' => $requestOrder->fresh([
+                    'items',
+                    'paymentSchedules',
+                ]),
+            ], 201);
+        } catch (Throwable $e) {
+            return $this->errorResponse($e);
+        }
+    }
+
+    /**
+     * Affiche un article.
+     */
+    public function show(
+        RequestOrder $requestOrder,
+        RequestOrderItem $item
+    ): JsonResponse {
+        $this->ensureItemBelongsToOrder($requestOrder, $item);
 
         return response()->json([
             'success' => true,
-            'message' => 'Article modifié avec succès.',
-            'data' => $item->fresh(),
+            'data' => $item->load('purchaseRequestItem'),
         ]);
     }
 
     /**
-     * Supprime un article du bon de commande.
-     *
-     * @param RequestOrder $requestOrder
-     * @param RequestOrderItem $requestOrderItem
-     * @return JsonResponse
+     * Modifie un article.
+     */
+    public function update(
+        UpdateRequestOrderItemRequest $request,
+        RequestOrder $requestOrder,
+        RequestOrderItem $item
+    ): JsonResponse {
+        $validated = $request->validated();
+
+        try {
+            $updatedItem = DB::transaction(function () use (
+                $validated,
+                $requestOrder,
+                $item
+            ) {
+                $order = RequestOrder::whereKey($requestOrder->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $this->ensureOrderIsEditable($order);
+
+                $lockedItem = $order->items()
+                    ->whereKey($item->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $this->ensureItemBelongsToOrder($order, $lockedItem);
+
+                $financialFields = [
+                    'designation',
+                    'quantity',
+                    'unit_price',
+                ];
+
+                $financialChange = false;
+
+                foreach ($financialFields as $field) {
+                    if (array_key_exists($field, $validated)) {
+                        $financialChange = true;
+                        break;
+                    }
+                }
+
+                if ($financialChange) {
+                    $this->ensureItemHasNoReception($lockedItem);
+                    $this->assertSchedulesCanBeRecalculated($order);
+                }
+
+                /*
+                 * Les champs financiers modifiables sont limités
+                 * à la désignation, la quantité et le prix unitaire HT.
+                 */
+                foreach ([
+                    'designation',
+                    'quantity',
+                    'unit_price',
+                ] as $field) {
+                    if (array_key_exists($field, $validated)) {
+                        $lockedItem->{$field} = $validated[$field];
+                    }
+                }
+
+                /*
+                 * Les informations de réception restent distinctes
+                 * des informations de commande.
+                 */
+                if (array_key_exists('received_quantity', $validated)) {
+                    $lockedItem->received_quantity =
+                        $validated['received_quantity'];
+                }
+
+                if (array_key_exists('actual_unit_price', $validated)) {
+                    $lockedItem->actual_unit_price =
+                        $validated['actual_unit_price'];
+                }
+
+                if (
+                    array_key_exists('received_quantity', $validated)
+                    || array_key_exists('actual_unit_price', $validated)
+                ) {
+                    $lockedItem->total_received_amount = bcmul(
+                        (string) $lockedItem->received_quantity,
+                        (string) $lockedItem->actual_unit_price,
+                        2
+                    );
+                }
+
+                $lockedItem->save();
+
+                if ($financialChange) {
+                    $this->financialService->recalculate($order);
+
+                    $this->paymentScheduleService->recalculateAmounts(
+                        $order
+                    );
+                }
+
+                return $lockedItem->fresh();
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Article du bon de commande mis à jour.',
+                'data' => $updatedItem,
+                'financial_summary' => $requestOrder->fresh([
+                    'items',
+                    'paymentSchedules',
+                ]),
+            ]);
+        } catch (Throwable $e) {
+            return $this->errorResponse($e);
+        }
+    }
+
+    /**
+     * Supprime un article.
      */
     public function destroy(
         RequestOrder $requestOrder,
         RequestOrderItem $item
-    ) {
-        
+    ): JsonResponse {
+        try {
+            DB::transaction(function () use (
+                $requestOrder,
+                $item
+            ) {
+                $order = RequestOrder::whereKey($requestOrder->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-    $this->ensureOrderIsEditable($requestOrder);
-    
-        $item->delete();
-    //     $requestOrder->items()
-    // ->findOrFail($item->id)
-    // ->delete();
+                $this->ensureOrderIsEditable($order);
+
+                $lockedItem = $order->items()
+                    ->whereKey($item->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $this->ensureItemBelongsToOrder($order, $lockedItem);
+                $this->ensureItemHasNoReception($lockedItem);
+                $this->assertSchedulesCanBeRecalculated($order);
+
+                $lockedItem->delete();
+
+                $this->financialService->recalculate($order);
+
+                $this->paymentScheduleService->recalculateAmounts($order);
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Article supprimé du bon de commande.',
+                'data' => $requestOrder->fresh([
+                    'items',
+                    'paymentSchedules',
+                ]),
+            ]);
+        } catch (Throwable $e) {
+            return $this->errorResponse($e);
+        }
+    }
+
+    /**
+     * Vérifie les échéances avant de modifier le montant du BC.
+     */
+    private function assertSchedulesCanBeRecalculated(
+        RequestOrder $requestOrder
+    ) {
+        $schedules = $requestOrder->paymentSchedules()
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($schedules as $schedule) {
+            if (
+                bccomp((string) $schedule->paid_amount, '0.00', 2) > 0
+                || in_array($schedule->status, [
+                    'PAID',
+                    'PARTIALLY_PAID',
+                    'CANCELLED',
+                ], true)
+                || $schedule->receipts()->exists()
+            ) {
+                throw new InvalidArgumentException(
+                    'Le montant du bon de commande ne peut plus être modifié car une échéance a déjà été payée, justifiée ou annulée.'
+                );
+            }
+        }
+    }
+
+    /**
+     * Réponse d'erreur homogène.
+     */
+    private function errorResponse(Throwable $e): JsonResponse
+    {
+        $status = $e instanceof InvalidArgumentException
+            ? 422
+            : 500;
 
         return response()->json([
-            'success' => true,
-            'message' => 'Article supprimé avec succès.',
-        ]);
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], $status);
     }
 }

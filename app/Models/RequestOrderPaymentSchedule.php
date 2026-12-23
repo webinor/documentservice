@@ -26,14 +26,16 @@ class RequestOrderPaymentSchedule extends Model
         'notes',
     ];
 
+    
+
     protected $casts = [
-        'sequence' => 'integer',
-        'days_after_trigger' => 'integer',
-        'percentage' => 'decimal:2',
-        'amount' => 'integer',
-        'paid_amount' => 'integer',
-        'due_date' => 'date',
-    ];
+    'sequence' => 'integer',
+    'days_after_trigger' => 'integer',
+    'percentage' => 'decimal:2',
+    'amount' => 'decimal:2',
+    'paid_amount' => 'decimal:2',
+    'due_date' => 'date',
+];
 
     /**
      * Bon de commande associé à l'échéance.
@@ -48,11 +50,24 @@ class RequestOrderPaymentSchedule extends Model
 
     public function getRemainingAmountAttribute()
 {
-    return max(
-        0,
-        (float) $this->amount - (float) $this->paid_amount
+    $remaining = bcsub(
+        (string) $this->amount,
+        (string) $this->paid_amount,
+        2
     );
+
+    return bccomp($remaining, '0.00', 2) < 0
+        ? '0.00'
+        : $remaining;
 }
+
+//     public function getRemainingAmountAttribute()
+// {
+//     return max(
+//         0,
+//         (float) $this->amount - (float) $this->paid_amount
+//     );
+// }
 
     /**
      * Ligne du catalogue à l'origine de l'échéance.

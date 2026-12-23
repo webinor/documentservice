@@ -3,6 +3,7 @@
 namespace App\Services\Supplier;
 
 use App\Models\PurchaseSupplierQuote;
+use Exception;
 use Illuminate\Support\Collection;
 
 class PurchaseSupplierQuoteEnrichmentService
@@ -70,6 +71,11 @@ class PurchaseSupplierQuoteEnrichmentService
             : $this->supplierServiceClient->getSuppliersByIds(
                 $supplierIds
             );
+
+            // throw new Exception(json_encode($this->supplierServiceClient->getSuppliersByIds(
+            //     $supplierIds
+            // )), 1);
+            
 
         // Enrichissement de chaque devis.
         return $quotes->map(function ($quote) use (

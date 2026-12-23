@@ -126,6 +126,15 @@ class DocumentValidationRules
     'integer',
 ],
 
+'case_number' => [
+    Rule::requiredIf(
+        $request->input('type') === 'EXTERNAL'
+    ),
+    'nullable',
+    'string',
+    'regex:/^\d{2}\/\d{4}$/',
+],
+
                                     'priority' => [
                                         'nullable',
                                         'string',

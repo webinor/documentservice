@@ -28,6 +28,7 @@ class RequestOrderStatusController extends Controller
             'workflow_instance_id' => 'nullable',
             'workflow_instance_step_status' => 'required|string',
             'workflow_action' => 'required|string',
+            'new_status' => 'required|string',
         ]);
 
         // $purchaseRequest = PurchaseRequest::find($requestOrder);

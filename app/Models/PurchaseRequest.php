@@ -24,7 +24,8 @@ class PurchaseRequest extends Model implements PayableDocumentInterface
         'document_id',
         'client_id',
         'category',
-        'type'
+        'type',
+        'case_number'
     ]; 
 
      public function financialTransactions()
@@ -59,7 +60,7 @@ public function getSettlementAmount(
       $isDynamicAmount = false
 ): float {
 
-
+// return 200000;
 
 //   throw new Exception($transaction_type_code);
 

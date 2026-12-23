@@ -49,18 +49,18 @@ class RequestOrderStatusService
              * Recharger la demande dans la transaction pour éviter
              * de travailler sur une instance devenue obsolète.
              */
-            $purchaseRequest = RequestOrder::whereKey(
+            $requestOrder = RequestOrder::whereKey(
                 $purchaseRequest->getKey()
             )->lockForUpdate()->firstOrFail();
 
-            $previousStatus = $purchaseRequest->status;
+            $previousStatus = $requestOrder->status;
 
             /*
              * Mettre à jour le statut uniquement s'il a changé.
              */
             if ($previousStatus !== $newStatus) {
-                $purchaseRequest->status = $newStatus;
-                $purchaseRequest->save();
+                $requestOrder->status = $newStatus;
+                $requestOrder->save();
             }
 
             /*
@@ -73,18 +73,18 @@ class RequestOrderStatusService
 
             if ($newStatus === 'APPROVED') {
                 $itemsUpdated = $this->completeApprovedItemValues(
-                    $purchaseRequest->getKey()
+                    $requestOrder->getKey()
                 );
             }
 
             return [
-                'purchase_request_id' => $purchaseRequest->getKey(),
+                'purchase_order_id' => $requestOrder->getKey(),
                 'document_uuid' => $workflowContext['document_uuid'] ?? null,
                 'workflow_instance_id' =>
                     $workflowContext['workflow_instance_id'] ?? null,
                 'previous_status' => $previousStatus,
-                'current_status' => $purchaseRequest->status,
-                'changed' => $previousStatus !== $purchaseRequest->status,
+                'current_status' => $requestOrder->status,
+                'changed' => $previousStatus !== $requestOrder->status,
                 'items_updated' => $itemsUpdated,
             ];
         });
@@ -175,6 +175,8 @@ class RequestOrderStatusService
                 }
 
                 return 'APPROVED';
+            case "PENDING_VALIDATION":
+                return "VALIDATING";
 
             case 'DOCUMENT_REJECTED':
                 return 'REJECTED';

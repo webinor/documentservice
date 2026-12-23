@@ -47,4 +47,28 @@ class StoreDocumentRequest extends FormRequest
 }
 
 
+/**
+ * Messages de validation personnalisés.
+ */
+public function messages()
+{
+    return [
+        /*
+         * DEMANDE D'ACHAT
+         */
+        'case_number.required' =>
+            'Le numéro de dossier est obligatoire pour un achat externe.',
+
+        'case_number.regex' =>
+            'Le numéro de dossier doit respecter le format YY/NNNN (exemple : 26/0034).',
+
+        'customer.required' =>
+            'Le client est obligatoire pour un achat externe.',
+
+        'destination_service_id.required' =>
+            'Le service destinataire est obligatoire pour un achat interne.',
+    ];
+}
+
+
 }

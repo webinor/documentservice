@@ -2,43 +2,95 @@
 
 namespace App\Services\Purchase;
 
-use App\Models\RequestOrder;
-
 class RequestOrderTaxCalculator
 {
     /**
      * Calcule les montants fiscaux du bon de commande.
      *
-     * L'assiette est égale au montant HT diminué de la remise.
-     * La TVA est calculée sur cette assiette, sans inclure les accises.
+     * Les montants retournés sont arrondis à deux décimales.
+     *
+     * @param string|float $subtotal
+     * @param string|float $discount
+     * @param string|float $shipping
+     * @param string|float $exciseRate
+     * @param string|float $vatRate
+     *
+     * @return array
      */
     public function calculate(
-        RequestOrder $requestOrder,
-        float $subtotal
-    ): array {
-        $discount = (float) $requestOrder->discount_amount;
-        $shipping = (float) $requestOrder->shipping_amount;
+        $subtotal,
+        $discount,
+        $shipping,
+        $exciseRate,
+        $vatRate
+    ) {
+        $subtotal = (string) $subtotal;
+        $discount = (string) $discount;
+        $shipping = (string) $shipping;
+        $exciseRate = (string) $exciseRate;
+        $vatRate = (string) $vatRate;
 
-        $taxableAmount = max(0, $subtotal - $discount);
+        if (bccomp($subtotal, '0', 2) < 0) {
+            throw new \InvalidArgumentException(
+                'Le montant HT ne peut pas être négatif.'
+            );
+        }
 
-        $exciseRate = (float) $requestOrder->excise_duty_rate_snapshot;
-        $vatRate = (float) $requestOrder->vat_rate_snapshot;
+        if (bccomp($discount, '0', 2) < 0) {
+            throw new \InvalidArgumentException(
+                'La remise ne peut pas être négative.'
+            );
+        }
 
-        $exciseAmount = round(
-            $taxableAmount * ($exciseRate / 100),
+        if (bccomp($shipping, '0', 2) < 0) {
+            throw new \InvalidArgumentException(
+                'Les frais de livraison ne peuvent pas être négatifs.'
+            );
+        }
+
+        if (bccomp($discount, $subtotal, 2) > 0) {
+            throw new \InvalidArgumentException(
+                'La remise ne peut pas dépasser le montant HT.'
+            );
+        }
+
+        $taxableAmount = bcsub($subtotal, $discount, 2);
+
+        $exciseRaw = bcdiv(
+            bcmul($taxableAmount, $exciseRate, 8),
+            '100',
+            6
+        );
+
+        $vatRaw = bcdiv(
+            bcmul($taxableAmount, $vatRate, 8),
+            '100',
+            6
+        );
+
+        /*
+         * Arrondi monétaire à deux décimales.
+         * Les montants étant positifs, l'ajout de 0.005
+         * avant la réduction à deux décimales permet l'arrondi.
+         */
+        $exciseAmount = bcadd($exciseRaw, '0.005', 2);
+        $vatAmount = bcadd($vatRaw, '0.005', 2);
+
+        $taxAmount = bcadd(
+            $exciseAmount,
+            $vatAmount,
             2
         );
 
-        $vatAmount = round(
-            $taxableAmount * ($vatRate / 100),
+        $totalAmount = bcadd(
+            $taxableAmount,
+            $taxAmount,
             2
         );
 
-        $totalAmount = round(
-            $taxableAmount
-            + $exciseAmount
-            + $vatAmount
-            + $shipping,
+        $totalAmount = bcadd(
+            $totalAmount,
+            $shipping,
             2
         );
 
@@ -47,6 +99,10 @@ class RequestOrderTaxCalculator
             'excise_duty_amount_snapshot' => $exciseAmount,
             'vat_amount_snapshot' => $vatAmount,
             'total_amount_snapshot' => $totalAmount,
+
+            // Montants utilisés directement par le BC.
+            'tax_amount' => $taxAmount,
+            'total_amount' => $totalAmount,
         ];
     }
 }

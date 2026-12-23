@@ -215,7 +215,7 @@ class PurchaseFinancialSummaryService
 
         $selectedSupplier = null;
 
-
+$quoteTotalHt = 0;
   
         // throw new \Exception(json_encode($supplierId), 1);
 
@@ -234,12 +234,20 @@ class PurchaseFinancialSummaryService
         ? $this->supplierServiceClient->getSupplier($supplierId)
         : null;
 
+    
+        // $selectedQuote->supplier = $selectedSupplier;
+
 
             $requestOrder = RequestOrder::with('supplierQuote')
                 ->with(['items'])
                 ->where('supplier_quote_id', $selectedQuote->id)
                 ->orderByDesc('id')
                 ->first();
+
+
+                // Valeurs fiscales par défaut
+$requestOrderVatAmount = '0.00';
+$requestOrderTotalTtc = '0.00';
 
             if ($requestOrder) {
                 $paymentAgent = null;
@@ -250,6 +258,19 @@ class PurchaseFinancialSummaryService
                         (int) $requestOrder->payment_agent_employee_id
                     );
                 }
+
+
+                 $requestOrderVatAmount = (string) (
+        $requestOrder->vat_amount_snapshot
+        ?? $requestOrder->tax_amount
+        ?? '0.00'
+    );
+
+    $requestOrderTotalTtc = (string) (
+        $requestOrder->total_amount_snapshot
+        ?? $requestOrder->total_amount
+        ?? '0.00'
+    );
 
   
 
@@ -291,6 +312,182 @@ class PurchaseFinancialSummaryService
 
                     $item->line_total = round($lineTotal, 2);
                 }
+
+         /*
+|--------------------------------------------------------------------------
+| Calcul fiscal du devis fournisseur et du bon de commande
+|--------------------------------------------------------------------------
+|
+| Objectifs :
+| - Déterminer si le fournisseur est assujetti à la TVA.
+| - Récupérer son taux de TVA.
+| - Récupérer son taux d'accises éventuel.
+| - Convertir le devis TTC en HT.
+| - Déterminer le montant HT supplémentaire à ajouter au BC.
+|
+*/
+
+$taxRegime = strtoupper(
+    (string) data_get($selectedSupplier, 'tax_regime', 'STANDARD')
+);
+
+$explicitVatApplicability = data_get(
+    $selectedSupplier,
+    'vat_applicable'
+);
+
+if ($explicitVatApplicability !== null) {
+    $vatApplicable = filter_var(
+        $explicitVatApplicability,
+        FILTER_VALIDATE_BOOLEAN
+    );
+} else {
+    $vatApplicable = $taxRegime === 'STANDARD';
+}
+
+$vatRate = $vatApplicable
+    ? (string) (
+        data_get($selectedSupplier, 'vat_rate')
+        ?? config('purchase.tax.vat_rate', 19.25)
+    )
+    : '0.0000';
+
+/*
+ * Le droit d'accises est exprimé en taux.
+ * Exemple : excise_right = 2 signifie 2 %.
+ */
+$exciseRate = (string) (
+    data_get($selectedSupplier, 'excise_right') ?? 0
+);
+
+if (!$vatApplicable) {
+    $vatRate = '0.0000';
+}
+
+/*
+|--------------------------------------------------------------------------
+| HT actuel du BC
+|--------------------------------------------------------------------------
+*/
+
+$requestOrderTotalHt = bcsub(
+    (string) $requestOrder->subtotal,
+    (string) ($requestOrder->discount_amount ?: '0.00'),
+    2
+);
+
+/*
+|--------------------------------------------------------------------------
+| TTC du devis fournisseur
+|--------------------------------------------------------------------------
+*/
+
+$quoteTotalTtc = (string) $selectedQuote->amount;
+
+/*
+|--------------------------------------------------------------------------
+| Conversion TTC vers HT
+|--------------------------------------------------------------------------
+|
+| Selon la convention fiscale actuellement utilisée :
+| TVA et accises sont calculées sur la même base taxable.
+|
+| TTC = HT + TVA + Accises
+|
+| Donc :
+| HT = TTC / (1 + (TVA + Accises) / 100)
+|
+*/
+
+$totalTaxRate = bcadd(
+    $vatRate,
+    $exciseRate,
+    4
+);
+
+$taxFactor = bcadd(
+    '1.000000',
+    bcdiv($totalTaxRate, '100', 8),
+    8
+);
+
+/*
+ * Division avec précision intermédiaire.
+ */
+$quoteHtRaw = bcdiv(
+    $quoteTotalTtc,
+    $taxFactor,
+    6
+);
+
+/*
+ * Arrondi commercial au centime.
+ */
+$quoteHtCents = bcadd(
+    bcmul($quoteHtRaw, '100', 6),
+    '0.5',
+    0
+);
+
+$quoteTotalHt = bcdiv(
+    $quoteHtCents,
+    '100',
+    2
+);
+
+/*
+|--------------------------------------------------------------------------
+| Montant HT supplémentaire à ajouter
+|--------------------------------------------------------------------------
+*/
+
+$additionalHtAmount = bcsub(
+    $quoteTotalHt,
+    $requestOrderTotalHt,
+    2
+);
+
+/*
+ * Si le BC dépasse déjà le HT du devis,
+ * aucun montant supplémentaire n'est nécessaire.
+ */
+if (bccomp($additionalHtAmount, '0.00', 2) < 0) {
+    $additionalHtAmount = '0.00';
+}
+
+/*
+|--------------------------------------------------------------------------
+| Calcul de la TVA et des accises du devis
+|--------------------------------------------------------------------------
+*/
+
+$quoteVatAmount = bcmul(
+    $quoteTotalHt,
+    bcdiv($vatRate, '100', 8),
+    6
+);
+
+$quoteVatCents = bcadd(
+    bcmul($quoteVatAmount, '100', 6),
+    '0.5',
+    0
+);
+
+$quoteVatAmount = bcdiv($quoteVatCents, '100', 2);
+
+$quoteExciseAmount = bcmul(
+    $quoteTotalHt,
+    bcdiv($exciseRate, '100', 8),
+    6
+);
+
+$quoteExciseCents = bcadd(
+    bcmul($quoteExciseAmount, '100', 6),
+    '0.5',
+    0
+);
+
+$quoteExciseAmount = bcdiv($quoteExciseCents, '100', 2);
 
                 /*
                 |--------------------------------------------------------------------------
@@ -436,19 +633,83 @@ class PurchaseFinancialSummaryService
                 |--------------------------------------------------------------------------
                 */
 
-                $requestOrderSummary = [
-                    'id' => (int) $requestOrder->id,
+                // $requestOrderSummary = [
+                //     'id' => (int) $requestOrder->id,
 
-                    'request_order' => $requestOrder->toArray(),
+                //     'request_order' => $requestOrder->toArray(),
 
-                    'items' => $requestOrderItems,
+                //     'items' => $requestOrderItems,
 
-                    'items_count' => $requestOrderItems->count(),
+                /*
+|--------------------------------------------------------------------------
+| Informations du bon de commande enrichies avec les montants fiscaux
+|--------------------------------------------------------------------------
+*/
 
-                    'items_total_amount' => round(
-                        $requestOrderItemsTotal,
-                        2
-                    ),
+$requestOrderData = $requestOrder->toArray();
+
+$requestOrderData = array_merge($requestOrderData, [
+    'total_ht' => $requestOrderTotalHt,
+
+    'vat_applicable' => $vatApplicable,
+    'tax_regime' => $taxRegime,
+    'vat_rate' => $vatRate,
+    'vat_amount' => $requestOrder->vat_amount_snapshot ?? '0.00',
+
+    'excise_rate' => $exciseRate,
+    'excise_amount' => $requestOrder->excise_duty_amount_snapshot ?? '0.00',
+
+    'total_ttc' => $requestOrder->total_amount,
+
+    'supplier_quote' => [
+        'amount_ttc' => $quoteTotalTtc,
+        'amount_ht' => $quoteHtCents,// $quoteTotalHt,
+        'vat_applicable' => $vatApplicable,
+        'vat_rate' => $vatRate,
+        'vat_amount' => $quoteVatAmount,
+        'excise_rate' => $exciseRate,
+        'excise_amount' => $quoteExciseAmount,
+    ],
+
+    'additional_ht_to_reach_quote' => $additionalHtAmount,
+]);
+
+$requestOrderSummary = [
+    'id' => (int) $requestOrder->id,
+
+    'request_order' => $requestOrderData,
+
+    'items' => $requestOrderItems,
+
+    'items_count' => $requestOrderItems->count(),
+
+    'items_total_amount' => round(
+        $requestOrderItemsTotal,
+        2
+    ),
+
+    'total_ht' => $requestOrderTotalHt,
+
+    'vat_applicable' => $vatApplicable,
+
+    'tax_regime' => $taxRegime,
+
+    'vat_rate' => $vatRate,
+
+    'vat_amount' => $requestOrderVatAmount,
+
+    'total_ttc' => $requestOrderTotalTtc,
+
+    'quote_total_ht' => $quoteTotalHt,
+
+'additional_ht_to_reach_quote' => $additionalHtAmount,
+
+                    // 'items_count' => $requestOrderItems->count(),
+
+                    // 'items_total_amount' => round(
+                    //     $requestOrderItemsTotal,
+                    //     2
+                    // ),
 
                     'schedules' => $schedules,
 
@@ -864,6 +1125,8 @@ $remainingToPay = max(
 
                 'details' => $selectedQuote,
 
+                'amount_ht' => $quoteTotalHt,
+
                 'supplier_id' => $selectedQuote
                     && $selectedQuote->supplier_id !== null
                         ? (int) $selectedQuote->supplier_id
@@ -912,6 +1175,15 @@ $remainingToPay = max(
                     && $selectedQuote->amount !== null
                         ? (float) $selectedQuote->amount
                         : null,
+
+                    'purchase_order_amount_ht' =>
+    $requestOrderSummary['total_ht'] ?? null,
+
+'purchase_order_vat_amount' =>
+    $requestOrderSummary['vat_amount'] ?? null,
+
+'purchase_order_amount_ttc' =>
+    $requestOrderSummary['total_ttc'] ?? null,
 
                 'committed_amount' => round($committedAmount, 2),
 
@@ -1579,6 +1851,10 @@ private function translatePurchaseRequestPriority(?string $priority): string
                 'receipt_justified_amount' => 0,
                 'remaining_to_justify' => 0,
                 'excess_justified_amount' => 0,
+
+                'purchase_order_amount_ht' => null,
+'purchase_order_vat_amount' => null,
+'purchase_order_amount_ttc' => null,
             ],
 
             'counts' => [

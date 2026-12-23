@@ -13,68 +13,69 @@ class RequestOrder extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'supplier_quote_id',
-        'purchase_request_id',
-        'order_number',
-        'supplier_id',
-        'supplier_name',
-        'supplier_reference',
-        'order_date',
-        'expected_delivery_date',
-        'subtotal',
-        'tax_amount',
-        'discount_amount',
-        'shipping_amount',
-        'total_amount',
-        'status',
-        'notes',
-        'created_by',
-        'updated_by',
-        'payment_mode',
-        'payment_agent_employee_id',
+ protected $fillable = [
+    'purchase_request_id',
+    'supplier_quote_id',
+    'order_number',
+    'supplier_id',
 
-        'financial_commitment_id',
+    'supplier_tax_regime_snapshot',
+    'supplier_vat_number_snapshot',
 
-        'payment_term_id',
-'payment_term_code_snapshot',
-'payment_term_name_snapshot',
-'payment_term_description_snapshot',
-'payment_mode_snapshot',
-'payment_due_days_snapshot',
+    'supplier_name',
+    'supplier_reference',
 
-////////
-'excise_duty_rate_snapshot',
-'vat_rate_snapshot',
-'taxable_amount_snapshot',
-'excise_duty_amount_snapshot',
-'vat_amount_snapshot',
-'total_amount_snapshot',
-'tax_calculated_at',
-    ];
+    'order_date',
+    'delivery_date',
 
-    protected $casts = [
-        'order_date' => 'date',
-        'expected_delivery_date' => 'date',
-        'subtotal' => 'decimal:2',
-        'tax_amount' => 'decimal:2',
-        'discount_amount' => 'decimal:2',
-        'shipping_amount' => 'decimal:2',
-        'total_amount' => 'decimal:2',
-         'has_custom_payment_terms_snapshot' => 'boolean',
-    'payment_installments_snapshot' => 'array',
+    'subtotal',
+    'discount_amount',
+    'shipping_amount',
+    'tax_amount',
+    'total_amount',
 
-    /////
+    'excise_duty_rate_snapshot',
+    'vat_rate_snapshot',
 
-'excise_duty_rate_snapshot' => 'decimal:4',
-'vat_rate_snapshot' => 'decimal:4',
-'taxable_amount_snapshot' => 'decimal:2',
-'excise_duty_amount_snapshot' => 'decimal:2',
-'vat_amount_snapshot' => 'decimal:2',
-'total_amount_snapshot' => 'decimal:2',
-'tax_calculated_at' => 'datetime',
+    'taxable_amount_snapshot',
+    'excise_duty_amount_snapshot',
+    'vat_amount_snapshot',
+    'total_amount_snapshot',
+    'tax_calculated_at',
 
-    ];
+    'status',
+    'notes',
+    'created_by',
+    'updated_by',
+
+    'payment_mode',
+    'payment_agent_employee_id',
+    'financial_commitment_id',
+
+    'payment_term_id',
+    'payment_term_snapshot',
+];
+
+protected $casts = [
+    'subtotal' => 'decimal:2',
+    'discount_amount' => 'decimal:2',
+    'shipping_amount' => 'decimal:2',
+    'tax_amount' => 'decimal:2',
+    'total_amount' => 'decimal:2',
+
+    'excise_duty_rate_snapshot' => 'decimal:4',
+    'vat_rate_snapshot' => 'decimal:4',
+
+    'taxable_amount_snapshot' => 'decimal:2',
+    'excise_duty_amount_snapshot' => 'decimal:2',
+    'vat_amount_snapshot' => 'decimal:2',
+    'total_amount_snapshot' => 'decimal:2',
+
+    'tax_calculated_at' => 'datetime',
+];
+
+
+   
 
     /**
      * Demande d'achat d'origine.

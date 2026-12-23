@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\PurchaseRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 
 class PurchaseRequestStatusService
@@ -113,10 +114,15 @@ class PurchaseRequestStatusService
             ->where('purchase_request_id', $purchaseRequestId)
             ->where(function ($query) {
                 $query->whereNull('approved_quantity')
-                    ->orWhereNull('approved_amount');
+                    ->orWhereNull('approved_amount')
+                    ->orWhere('is_ok' , 0);
             })
             ->lockForUpdate()
             ->get();
+
+            // Log::info("items" , $items->toArray());
+            // throw new \Exception(json_encode($items), 1);
+
 
         $itemsUpdated = 0;
 
@@ -138,6 +144,15 @@ class PurchaseRequestStatusService
             if ($item->approved_amount === null) {
                 $updates['approved_amount'] = $item->requested_amount;
             }
+
+             if ($item->is_ok == 0) {
+                $updates['is_ok'] = 1;
+            }
+
+            // throw new \Exception(json_encode($updates), 1);
+            
+
+            
 
             /*
              * Ne pas exécuter de mise à jour inutile.

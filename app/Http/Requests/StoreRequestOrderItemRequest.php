@@ -15,8 +15,10 @@ class StoreRequestOrderItemRequest extends FormRequest
     {
         return [
             'designation' => 'nullable|string|max:255',
-            'quantity' => 'nullable|numeric|min:0',
-            'unit_price' => 'nullable|numeric|min:0',
+
+            'quantity' => 'required|numeric|gt:0',
+
+            'unit_price' => 'required|numeric|min:0',
         ];
     }
 }
