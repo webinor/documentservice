@@ -38,6 +38,18 @@ public function __construct(
         $filters
     );
 
+    $this->filterOrderNumber(
+    $query,
+    $filters
+);
+
+$this->filterCaseNumber(
+    $query,
+    $filters
+);
+
+
+    
 
         // $this->filterDate(
         //     $query,
@@ -362,6 +374,67 @@ protected function filterByClosedAt(
     }
 
     $query->whereIn('id', $documentIds);
+}
+
+/**
+ * Filtre les documents par numéro de bon de commande.
+ *
+ * Relation :
+ * Document -> PurchaseRequest -> RequestOrder
+ *
+ * Champ : request_orders.order_number
+ */
+private function filterOrderNumber(
+    Builder $query,
+    array $filters
+): void {
+
+    $orderNumber = trim($filters['order_number'] ?? '');
+
+    if ($orderNumber === '') {
+        return;
+    }
+
+    $query->whereHas('purchase_request.request_order', function ($orderQuery) use ($orderNumber) {
+
+        $orderQuery->where(
+            'order_number',
+            'LIKE',
+            '%' . $orderNumber . '%'
+        );
+
+    });
+}
+
+
+/**
+ * Filtre les documents par numéro de dossier.
+ *
+ * Relation :
+ * Document -> PurchaseRequest
+ *
+ * Champ : purchase_requests.case_number
+ */
+private function filterCaseNumber(
+    Builder $query,
+    array $filters
+): void {
+
+    $caseNumber = trim($filters['case_number_filter'] ?? '');
+
+    if ($caseNumber === '') {
+        return;
+    }
+
+    $query->whereHas('purchase_request', function ($purchaseRequestQuery) use ($caseNumber) {
+
+        $purchaseRequestQuery->where(
+            'case_number',
+            'LIKE',
+            '%' . $caseNumber . '%'
+        );
+
+    });
 }
 
     /**

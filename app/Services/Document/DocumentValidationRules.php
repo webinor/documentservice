@@ -150,7 +150,7 @@ class DocumentValidationRules
                                     
                                     'libelles.*.libelle' => 'required|string',
                                     'libelles.*.quantite' => 'required|numeric|min:1',
-                                    'libelles.*.montant' => 'sometimes|numeric|min:1',
+                                    'libelles.*.montant' => 'nullable|numeric|min:1',
                                     'libelles.*.specification' => 'nullable|string',
 
                                     'attachments' => 'nullable',

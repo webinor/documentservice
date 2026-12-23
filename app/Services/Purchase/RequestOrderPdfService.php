@@ -28,32 +28,7 @@ class RequestOrderPdfService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            // Les taxes sont calculées une seule fois.
-            // if (!$lockedOrder->tax_calculated_at) {
-
-            //     $lockedOrder->load('items');
-
-            //     if ($lockedOrder->items->isEmpty()) {
-            //         throw new RuntimeException(
-            //             'Impossible de générer un bon de commande sans article.'
-            //         );
-            //     }
-
-            //     $subtotal = $lockedOrder->items->sum(function ($item) {
-            //         return (float) $item->total_amount;
-            //     });
-
-            //     $taxSnapshots = $this->taxCalculator->calculate(
-            //         $lockedOrder,
-            //         $subtotal
-            //     );
-
-            //     $lockedOrder->fill($taxSnapshots);
-
-            //     $lockedOrder->tax_calculated_at = now();
-
-            //     $lockedOrder->save();
-            // }
+           
 
             $requestOrder->refresh();
 

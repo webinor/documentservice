@@ -9,6 +9,7 @@ use App\Models\PurchaseRequest;
 use App\Models\PurchaseSupplierQuote;
 use App\Models\RequestOrder;
 use App\Services\Purchase\RequestOrderFinancialService;
+use App\Services\Purchase\RequestOrderNumberGenerator;
 use App\Services\Purchase\SupplierTaxRateResolver;
 use App\Services\RequestOrderPaymentScheduleService;
 use App\Services\Supplier\SupplierServiceClient;
@@ -192,7 +193,8 @@ class RequestOrderController extends Controller
      * Les montants du BC proviennent exclusivement de ses lignes.
      */
     public function store(
-        StoreRequestOrderRequest $request
+        StoreRequestOrderRequest $request,
+         RequestOrderNumberGenerator $numberGenerator
     ): JsonResponse {
         $validated = $request->validated();
 
@@ -281,7 +283,8 @@ class RequestOrderController extends Controller
                 $validated,
                 $supplier,
                 $vatRate,
-                $exciseDutyRate
+                $exciseDutyRate,
+                $numberGenerator
             ) {
                 /*
                  * Verrouillage de la DA.
@@ -421,8 +424,13 @@ class RequestOrderController extends Controller
                  * Le montant TTC du devis n'est volontairement
                  * pas utilisé ici.
                  */
+
+                $orderNumber = $numberGenerator->generate();
+
                 $purchaseOrder = RequestOrder::create([
                     'purchase_request_id' => $purchaseRequest->id,
+
+                      'order_number' => $orderNumber,
 
                     'supplier_quote_id' => $quote->id,
 

@@ -57,6 +57,12 @@ class RequestOrder extends Model
 ];
 
 protected $casts = [
+
+ 'order_date' => 'date',
+    'delivery_date' => 'date',
+    'created_at' => 'datetime',
+    'updated_at' => 'datetime',
+    
     'subtotal' => 'decimal:2',
     'discount_amount' => 'decimal:2',
     'shipping_amount' => 'decimal:2',
@@ -74,6 +80,17 @@ protected $casts = [
     'tax_calculated_at' => 'datetime',
 ];
 
+
+protected static function booted()
+{
+    static::updating(function ($requestOrder) {
+        if ($requestOrder->isDirty('order_number')) {
+            throw new \RuntimeException(
+                'Le numéro du bon de commande ne peut pas être modifié.'
+            );
+        }
+    });
+}
 
    
 
