@@ -217,11 +217,8 @@ class DocumentPdfService
                                 $participant['user']['signature']
                             )
                                 ? 
-                                // asset(
-                                    // 'storage/' .
                                     'http://localhost:8088/storage/'.
                                     $participant['user']['signature']
-                                // )
                                 : null,
                     ];
                 })

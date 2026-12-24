@@ -227,4 +227,75 @@ public function resolveDepartment(int $departmentId): ?array
 
         return $response->json('data') ?? [];
     }
+
+
+    /**
+ * Récupère les employés possédant une ou plusieurs responsabilités effectives.
+ *
+ * Les responsabilités sont calculées par le Department Service,
+ * en tenant compte des responsabilités héritées, GRANT et REVOKE.
+ *
+ * Endpoint :
+ * GET /users-by-responsibility
+ *
+ * @param array|string $responsibilities
+ * @return array
+ *
+ * @throws Exception
+ */
+public function employeesByResponsibilities(string $responsibilities): array
+{
+    // $responsibilities = is_array($responsibilities)
+    //     ? $responsibilities
+    //     : [$responsibilities];
+
+    // $responsibilities = collect($responsibilities)
+    //     ->map(fn ($code) => strtoupper(trim($code)))
+    //     ->filter()
+    //     ->unique()
+    //     ->values()
+    //     ->all();
+
+    // if (empty($responsibilities)) {
+    //     throw new Exception(
+    //         'Au moins un code de responsabilité est obligatoire.'
+    //     );
+    // }
+
+        //  throw new Exception(json_encode($responsibilities));
+
+
+    $response = $this->client()->get(
+        '/employees/by-responsibility',
+        [
+            'responsibility' => $responsibilities,
+        ]
+    );
+
+    if ($response->failed()) {
+        Log::error(
+            'DepartmentServiceClient: erreur lors de la récupération des employés par responsabilité.',
+            [
+                'responsibilities' => $responsibilities,
+                'http_status' => $response->status(),
+                'response' => $response->body(),
+            ]
+        );
+
+        throw new Exception(
+            'DepartmentService unavailable: '
+            . $response->body()
+        );
+    }
+
+    $employees = $response->json('data');
+
+    if (!is_array($employees)) {
+        throw new Exception(
+            'DepartmentService returned an invalid employees response.'
+        );
+    }
+
+    return $employees;
+}
 }

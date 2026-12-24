@@ -9,15 +9,24 @@ use RuntimeException;
 
 class RequestOrderPdfService
 {
-    protected $taxCalculator;
-    protected $dataBuilder;
+    protected RequestOrderTaxCalculator $taxCalculator;
+    protected RequestOrderPdfDataBuilder $dataBuilder;
+
+
+    // protected PurchaseOrderSignatoryService $signatoryService;
+
+
 
     public function __construct(
         RequestOrderTaxCalculator $taxCalculator,
         RequestOrderPdfDataBuilder $dataBuilder
+    // PurchaseOrderSignatoryService $signatoryService
+
     ) {
         $this->taxCalculator = $taxCalculator;
         $this->dataBuilder = $dataBuilder;
+    // $this->signatoryService = $signatoryService;
+
     }
 
     public function generate(RequestOrder $requestOrder)
@@ -48,6 +57,8 @@ if (
 
         // Recharge les snapshots après la transaction.
         $requestOrder = RequestOrder::findOrFail($requestOrder->id);
+
+
 
         $data = $this->dataBuilder->build($requestOrder);
 

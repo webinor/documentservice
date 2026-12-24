@@ -55,6 +55,12 @@ return [
         'base_url' => env('FRONTEND_SERVICE_BASE_URL', 'http://localhost:5173'),
     ],
 
+    'purchase' => [
+    'purchase_order_signatory_responsibility' => env(
+        'PURCHASE_ORDER_SIGNATORY_RESPONSIBILITY','OPERATIONS_DIRECTOR'
+    ),
+],
+
     'app_url' =>  rtrim(config('app.url'), '/')
 
 ];

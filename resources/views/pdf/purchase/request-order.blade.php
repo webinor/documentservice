@@ -9,8 +9,9 @@
     </title>
 
     <style>
+
         @page {
-            margin: 25px 35px 45px 35px;
+            margin: 25px 35px 105px 35px;
         }
 
         body {
@@ -20,68 +21,97 @@
             line-height: 1.5;
         }
 
-        /* =====================================================
-           EN-TÊTE
-        ===================================================== */
+       /* =====================================================
+   EN-TÊTE CAS
+===================================================== */
 
-        .header {
-            width: 100%;
-            border-bottom: 2px solid #1c3655;
-            padding-bottom: 12px;
-            margin-bottom: 5px;
-        }
+.header {
+    width: 100%;
+    margin-bottom: 15px;
+}
 
-        .header-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
+.header-table {
+    width: 100%;
+    border-collapse: collapse;
+}
 
-        .header-table td {
-            vertical-align: top;
-        }
+.header-table td {
+    vertical-align: middle;
+}
 
-        .logo {
-            max-width: 180px;
-            min-width: 180px;
-        }
+/* Bloc supérieur : logo + description */
 
-        .company-name {
-            font-size: 30px;
-            font-weight: bold;
-            color: #1c3655;
-        }
+.header-brand {
+    width: 100%;
+    padding-bottom: 12px;
+}
 
-        .document-title {
-            text-align: right;
-            font-size: 20px;
-            font-weight: bold;
-            color: #1c3655;
-        }
+.header-logo-cell {
+    width: 145px;
+    vertical-align: middle;
+}
 
-        .document-reference {
-            text-align: right;
-            font-size: 10px;
-            margin-top: 3px;
-        }
+.header-logo {
+    height: 65px;
+    width: auto;
+    display: block;
+}
 
-        .supplier-header {
-            margin-top: 3px;
-            text-align: right;
-            font-size: 9px;
-            line-height: 1.5;
-            color: #444;
-        }
+.header-description-cell {
+    vertical-align: middle;
+    /* padding-left: 12px; */
+}
 
-        .supplier-name {
-            font-size: 11px;
-            font-weight: bold;
-            color: #1c3655;
-            margin-bottom: 3px;
-        }
+.header-description {
+    font-size: 10px;
+    /* font-weight: bold; */
+    /* color: #1c3655; */
+    line-height: 1.6;
+    text-align: left;
+}
 
-        .supplier-info {
-            font-size: 9px;
-        }
+/* Bloc inférieur : bon de commande + fournisseur */
+
+.header-document {
+    width: 100%;
+    border-top: 1px solid #cbd2da;
+    padding-top: 10px;
+    text-align: center;
+}
+
+.document-title {
+    font-size: 12px;
+    font-weight: bold;
+    color: #1c3655;
+    text-transform: uppercase;
+    text-align: center;
+    text-decoration: underline
+}
+
+.document-reference {
+    font-size: 10px;
+    margin-top: 3px;
+    text-align: center;
+}
+
+.supplier-header {
+    margin-top: 5px;
+    text-align: center;
+    font-size: 9px;
+    line-height: 1.5;
+    color: #444;
+}
+
+.supplier-name {
+    font-size: 10px;
+    font-weight: bold;
+    color: #1c3655;
+    margin-bottom: 3px;
+}
+
+.supplier-info {
+    font-size: 9px;
+}
 
         /* =====================================================
            TITRES DES SECTIONS
@@ -111,15 +141,15 @@
             background: #e9edf2;
             color: #1c3655;
             border: 1px solid #cbd2da;
-            padding: 8px 5px;
+            padding: 6px 5px;
             text-align: center;
             font-size: 9px;
         }
 
         .items-table td {
             border: 1px solid #d8dde3;
-            padding: 7px 5px;
-            font-size: 11px;
+            padding: 3px 5px;
+            font-size: 10px;
         }
 
         .text-left {
@@ -185,7 +215,7 @@
 
         .contract-note {
             margin-top: 12px;
-            padding: 9px 10px;
+            padding: 5px 10px;
             border: 1px solid #cbd2da;
             background: #f7f9fb;
             font-size: 9px;
@@ -196,7 +226,7 @@
         .contract-note-title {
             color: #1c3655;
             font-weight: bold;
-            margin-bottom: 4px;
+            margin-bottom: 2px;
         }
 
         /* =====================================================
@@ -238,7 +268,7 @@
            SIGNATURE
         ===================================================== */
 
-        .signature-table {
+        /* .signature-table {
             width: 100%;
             margin-top: 35px;
             border-collapse: collapse;
@@ -263,26 +293,78 @@
             width: 75%;
             margin-left: auto;
             margin-right: auto;
-        }
+        } */
 
         /* =====================================================
-           PIED DE PAGE
+   SIGNATURE DU DIRECTEUR DES OPÉRATIONS
+===================================================== */
+
+.signature-table {
+    width: 100%;
+    margin-top: 25px;
+    border-collapse: collapse;
+}
+
+.signature-table td {
+    width: 100%;
+    text-align: center;
+    vertical-align: top;
+    height: 130px;
+}
+
+.signature-title {
+    font-weight: bold;
+    color: #1c3655;
+    text-decoration: underline;
+    margin-bottom: 5px;
+}
+
+.signature-image {
+    display: block;
+    height: 65px;
+    width: auto;
+    max-width: 180px;
+    margin: 0 auto;
+}
+
+.signature-name {
+    font-weight: bold;
+    font-size: 10px;
+    color: #1c3655;
+    margin-top: 2px;
+}
+
+        /* =====================================================
+           PIED DE PAGE CAS
         ===================================================== */
 
-        .footer {
+        .footer-info-fixed {
             position: fixed;
-            bottom: -28px;
+            bottom: 25px;
             left: 0;
-            right: 0;
-            border-top: 1px solid #ccc;
-            padding-top: 5px;
-            font-size: 8px;
-            color: #777;
+            width: 100%;
+            font-size: 7px;
+            border-collapse: collapse;
+            z-index: 1000;
+        }
+
+        .footer-info-fixed td {
+            vertical-align: middle;
+        }
+
+        .footer-certificate {
+            width: 17%;
+            border: 1px solid #000;
+            padding: 5px;
+            font-weight: bold;
             text-align: center;
         }
 
-        .muted {
-            color: #777;
+        .footer-company {
+            width: 83%;
+            padding: 5px;
+            text-align: center;
+            line-height: 1.5;
         }
 
         /* =====================================================
@@ -314,26 +396,11 @@
     |--------------------------------------------------------------------------
     | NORMALISATION DU FOURNISSEUR
     |--------------------------------------------------------------------------
-    |
-    | SupplierServiceClient peut retourner un tableau ou un objet.
-    | On normalise les informations pour faciliter leur utilisation.
-    |
     */
 
     $supplierData = is_array($supplier)
         ? $supplier
         : (is_object($supplier) ? (array) $supplier : []);
-
-    /*
-    |--------------------------------------------------------------------------
-    | CONTACT PRINCIPAL
-    |--------------------------------------------------------------------------
-    |
-    | On privilégie primary_contact / primaryContact.
-    | Si la relation n'est pas directement fournie, on recherche
-    | un contact marqué is_primary dans contacts.
-    |
-    */
 
     $primaryContact = $supplierData['primary_contact']
         ?? $supplierData['primaryContact']
@@ -341,9 +408,7 @@
 
     if (!$primaryContact && !empty($supplierData['contacts'])) {
 
-        $contacts = $supplierData['contacts'];
-
-        foreach ($contacts as $contact) {
+        foreach ($supplierData['contacts'] as $contact) {
 
             $contactData = is_array($contact)
                 ? $contact
@@ -374,8 +439,6 @@
 
     $supplierRegion = $supplierData['region'] ?? null;
 
-    $supplierCountry = $supplierData['country'] ?? null;
-
     $supplierPostalCode = $supplierData['postal_code']
         ?? $supplierData['po_box']
         ?? $supplierData['bp']
@@ -384,11 +447,6 @@
     $supplierNiu = $supplierData['niu'] ?? null;
 
     $supplierRccm = $supplierData['rccm'] ?? null;
-
-    /*
-     * Les coordonnées du contact principal sont prioritaires.
-     * Les coordonnées générales du fournisseur servent de secours.
-     */
 
     $supplierPhone = $primaryContactData['phone']
         ?? $primaryContactData['mobile']
@@ -407,13 +465,6 @@
     |--------------------------------------------------------------------------
     | NUMÉRO DU BON DE COMMANDE
     |--------------------------------------------------------------------------
-    |
-    | Format demandé par le client :
-    | BDC N°0022 DU 26/08/2025 -IT
-    |
-    | On conserve les chiffres du numéro existant et on complète
-    | avec des zéros à gauche si nécessaire.
-    |
     */
 
     $rawOrderNumber = (string) ($order->order_number ?: $order->id);
@@ -435,12 +486,6 @@
     |--------------------------------------------------------------------------
     | FORMATAGE DES MONTANTS
     |--------------------------------------------------------------------------
-    |
-    | 1 315 000,00 devient 1 315 000.
-    | 253 137,50 reste 253 137,50.
-    |
-    | Aucun recalcul fiscal n'est effectué ici.
-    |
     */
 
     $formatAmount = function ($value) {
@@ -482,22 +527,30 @@
 
 
 {{-- =========================================================
-     EN-TÊTE DU BON DE COMMANDE
+     EN-TÊTE CAS ET FOURNISSEUR
+========================================================= --}}
+
+{{-- =========================================================
+     EN-TÊTE CAS
 ========================================================= --}}
 
 <div class="header">
+
+    {{-- BLOC SUPÉRIEUR : LOGO ET ACTIVITÉS CAS --}}
 
     <table class="header-table">
 
         <tr>
 
-            {{-- LOGO CAS --}}
+            <td class="header-logo-cell">
 
-            <td width="45%">
+                @if(!empty($logoPath))
 
-                @if($logoPath)
-
-                    <img src="{{ $logoPath }}" class="logo">
+                    <img
+                        src="{{ $logoPath }}"
+                        class="header-logo"
+                        alt="Logo CAS"
+                    >
 
                 @else
 
@@ -509,104 +562,11 @@
 
             </td>
 
+            <td class="header-description-cell">
 
-            {{-- RÉFÉRENCE ET FOURNISSEUR --}}
-
-            <td width="55%">
-
-                <div class="document-title">
-                    BON DE COMMANDE
-                </div>
-
-                <div class="document-reference">
-
-                    <strong>
-                        BDC N&deg;{{ $formattedOrderNumber }}
-                        DU {{ $orderDate }} -IT
-                    </strong>
-
-                </div>
-
-
-                {{-- INFORMATIONS DU PRESTATAIRE --}}
-
-                <div class="supplier-header">
-
-                    <div class="supplier-name">
-                        {{ $supplierName }}
-                    </div>
-
-                    @if($supplierContactName)
-
-                        <div class="supplier-info">
-                            {{ $supplierContactName }}
-                        </div>
-
-                    @endif
-
-                    @if($supplierAddress)
-
-                        <div class="supplier-info">
-                            {{ $supplierAddress }}
-                        </div>
-
-                    @endif
-
-                    @if($supplierPostalCode)
-
-                        <div class="supplier-info">
-                            BP : {{ $supplierPostalCode }}
-                        </div>
-
-                    @endif
-
-                    @if($supplierCity || $supplierRegion)
-
-                        <div class="supplier-info">
-
-                            {{ $supplierCity }}
-
-                            @if($supplierRegion)
-                                , {{ $supplierRegion }}
-                            @endif
-
-                        </div>
-
-                    @endif
-
-                    @if($supplierPhone)
-
-                        <div class="supplier-info">
-                            TÉL : {{ $supplierPhone }}
-                        </div>
-
-                    @endif
-
-                    @if($supplierEmail)
-
-                        <div class="supplier-info">
-                            EMAIL : {{ $supplierEmail }}
-                        </div>
-
-                    @endif
-
-                    @if($supplierNiu)
-
-                        <div class="supplier-info">
-                            NIU : {{ $supplierNiu }}
-                        </div>
-
-                    @endif
-
-                    @if($supplierRccm)
-
-                        <div class="supplier-info">
-                            RCCM : {{ $supplierRccm }}
-                        </div>
-
-                    @endif
-
-                </div>
+                {{-- <div class="header-description"> --}}
+                    ASSISTANCE AUX PERSONNES - TRANSPORTS MEDICALISES - EVACUATIONS SANITAIRES
+                {{-- </div> --}}
 
             </td>
 
@@ -614,33 +574,133 @@
 
     </table>
 
+
+    {{-- BLOC INFÉRIEUR : DOCUMENT ET FOURNISSEUR --}}
+
+    <div class="header-document">
+
+        <div class="document-title">
+            BON DE COMMANDE
+        </div>
+
+        {{-- <div class="document-reference">
+
+            <strong>
+                BDC N&deg;{{ $formattedOrderNumber }}
+                DU {{ $orderDate }} -IT
+            </strong>
+
+        </div> --}}
+
+
+        {{-- INFORMATIONS DU FOURNISSEUR --}}
+
+        <div class="supplier-header">
+
+            <div class="supplier-name">
+                {{ $supplierName }}
+            </div>
+
+            @if($supplierContactName)
+
+                <div class="supplier-info">
+                    {{ $supplierContactName }}
+                </div>
+
+            @endif
+
+            @if($supplierAddress)
+
+                <div class="supplier-info">
+                    {{ $supplierAddress }}, {{ $supplierCity }}
+                </div>
+
+            @endif
+
+            @if($supplierPostalCode)
+
+                <div class="supplier-info">
+                    BP : {{ $supplierPostalCode }}
+                </div>
+
+            @endif
+
+            {{-- @if($supplierCity || $supplierRegion)
+
+                <div class="supplier-info">
+
+                    {{ $supplierCity }}
+
+                    @if($supplierRegion)
+                        , {{ $supplierRegion }}
+                    @endif
+
+                </div>
+
+            @endif --}}
+
+            @if($supplierPhone)
+
+                <div class="supplier-info">
+                    TÉL : {{ $supplierPhone }}
+                </div>
+
+            @endif
+
+            @if($supplierEmail)
+
+                <div class="supplier-info">
+                    EMAIL : {{ $supplierEmail }}
+                </div>
+
+            @endif
+
+            @if($supplierNiu)
+
+                <div class="supplier-info">
+                    NIU : {{ $supplierNiu }}
+                </div>
+
+            @endif
+
+            @if($supplierRccm)
+
+                <div class="supplier-info">
+                    RCCM : {{ $supplierRccm }}
+                </div>
+
+            @endif
+
+        </div>
+
+    </div>
+
 </div>
 
+{{-- <p style="text-align: center;font-weight: bold;">
+    BDC N°0014 DU 23/12/2026 -IT
+</p> --}}
+ <div class="document-reference">
 
+            <strong>
+                BDC N&deg;{{ $formattedOrderNumber }} DU {{ $orderDate }} -IT
+            </strong>
+
+        </div>
 {{-- =========================================================
      DÉTAIL DES ARTICLES COMMANDÉS
 ========================================================= --}}
-
-<div class="section-title" style="display: none;">
-    DÉTAIL DES ARTICLES COMMANDÉS
-</div>
 
 <table class="items-table">
 
     <thead>
 
         <tr>
-
             <th width="6%">N°</th>
-
             <th width="42%">DÉSIGNATION</th>
-
             <th width="13%">QUANTITÉ</th>
-
             <th width="18%">PRIX UNITAIRE</th>
-
             <th width="21%">MONTANT HT</th>
-
         </tr>
 
     </thead>
@@ -678,11 +738,9 @@
         @if($items->isEmpty())
 
             <tr>
-
                 <td colspan="5" class="no-data">
                     Aucun article enregistré.
                 </td>
-
             </tr>
 
         @endif
@@ -694,87 +752,46 @@
 
 {{-- =========================================================
      RÉCAPITULATIF FINANCIER
-     Les montants fiscaux sont exclusivement issus des snapshots.
 ========================================================= --}}
 
-<div class="section-title" style="display: none;">
-    RÉCAPITULATIF FINANCIER
-</div>
-
 <table class="totals-table">
-
-
-    {{-- DROITS D'ACCISES --}}
 
     @if((float) $exciseRate > 0 || (float) $exciseAmount > 0)
 
         <tr>
-
             <td>
-                Droits d'accises
-                ({{ $formatAmount($exciseRate) }} %)
+                Droits d'accises ({{ $formatAmount($exciseRate) }} %)
             </td>
-
             <td class="text-right">
                 {{ $formatAmount($exciseAmount) }}
             </td>
-
         </tr>
 
     @endif
 
-
-    {{-- MONTANT HT --}}
-
     <tr>
-
-        <td>
-            Montant HT
-        </td>
-
+        <td>Montant HT</td>
         <td class="text-right">
             {{ $formatAmount($subtotal) }}
         </td>
-
     </tr>
-
-
-    {{-- TVA
-         La ligne est simplement masquée lorsque les snapshots
-         indiquent un taux et un montant nuls.
-         Aucun texte "TVA non applicable" n'est affiché.
-    --}}
 
     @if((float) $vatRate > 0 || (float) $vatAmount > 0)
 
         <tr>
-
-            <td>
-                TVA ({{ $formatAmount($vatRate) }} %)
-            </td>
-
+            <td>TVA ({{ $formatAmount($vatRate) }} %)</td>
             <td class="text-right">
                 {{ $formatAmount($vatAmount) }}
             </td>
-
         </tr>
 
     @endif
 
-
-    {{-- MONTANT TTC --}}
-
     <tr class="total">
-
-        <td>
-            MONTANT TTC
-        </td>
-
+        <td>MONTANT TTC</td>
         <td class="text-right">
-            {{ $formatAmount($totalTtc) }}
-            {{ $currency }}
+            {{ $formatAmount($totalTtc) }} {{ $currency }}
         </td>
-
     </tr>
 
 </table>
@@ -796,100 +813,37 @@
 
 
 {{-- =========================================================
-     NOTE CONTRACTUELLE DU CLIENT
+     NOTE CONTRACTUELLE
 ========================================================= --}}
 
 <div class="contract-note">
 
     <div class="contract-note-title">
-        IMPORTANT — CONDITIONS DE FACTURATION ET DE RÈGLEMENT
+        NB — CONDITIONS DE FACTURATION ET DE RÈGLEMENT
     </div>
 
     Votre facture définitive doit comporter le numéro du présent
-    bon de commande et être déposée avec une copie de la commande
-    ainsi qu'un bon de livraison signé par Cameroun Assistance Sanitaire (CAS).
+    bon de commande (  <strong> {{ $numericOrderNumber }}</strong> ) et être déposée avec une copie de la commande
+    ainsi qu'un bon de livraison signé par Cameroun Assistance
+    Sanitaire (CAS).
 
     <br>
 
     <strong>Modalités de règlement :</strong>
 
-           @foreach($paymentSchedules as $index => $schedule)
+    @foreach($paymentSchedules as $index => $schedule)
 
-            @if($index > 0)
-                {{ $index === $paymentSchedules->count() - 1 ? ' et ' : ', ' }}
-            @endif
+        @if($index > 0)
+            {{ $index === $paymentSchedules->count() - 1 ? ' et ' : ', ' }}
+        @endif
 
-            {{ $formatAmount($schedule->percentage) }} %
-            {{ $schedule->label ?: 'Échéance ' . $schedule->sequence }}
+        {{ $formatAmount($schedule->percentage) }} %
 
-        @endforeach
+        {{ $schedule->label ?: 'Échéance ' . $schedule->sequence }}
+
+    @endforeach
 
 </div>
-
-
-{{-- =========================================================
-     MODALITÉS DE PAIEMENT COMPLÉMENTAIRES
-========================================================= --}}
-
-{{--
-<div class="section-title">
-    MODALITÉS DE RÈGLEMENT
-</div>
-
-<table class="info-table">
-
-    <tr>
-
-        <td>
-
-            <div class="label">
-                Mode de règlement
-            </div>
-
-            <div class="value">
-                {{ $order->payment_mode_snapshot
-                    ?: $order->payment_mode
-                    ?: '-' }}
-            </div>
-
-        </td>
-
-        <td>
-
-            <div class="label">
-                Condition de paiement
-            </div>
-
-            <div class="value">
-                {{ $order->payment_term_name_snapshot ?: '-' }}
-            </div>
-
-        </td>
-
-    </tr>
-
-    @if($order->payment_term_description_snapshot)
-
-        <tr>
-
-            <td colspan="2">
-
-                <div class="label">
-                    Description
-                </div>
-
-                <div>
-                    {{ $order->payment_term_description_snapshot }}
-                </div>
-
-            </td>
-
-        </tr>
-
-    @endif
-
-</table>
---}}
 
 
 {{-- =========================================================
@@ -905,27 +859,12 @@
     <table class="payment-table">
 
         <thead>
-
             <tr>
-
-                <th width="10%">
-                    N°
-                </th>
-
-                <th width="45%">
-                    Échéance
-                </th>
-
-                <th width="20%">
-                    Pourcentage
-                </th>
-
-                <th width="25%">
-                    Montant TTC
-                </th>
-
+                <th width="10%">N°</th>
+                <th width="45%">Échéance</th>
+                <th width="20%">Pourcentage</th>
+                <th width="25%">Montant TTC</th>
             </tr>
-
         </thead>
 
         <tbody>
@@ -983,7 +922,7 @@
      SIGNATURE
 ========================================================= --}}
 
-<table class="signature-table">
+{{-- <table class="signature-table">
 
     <tr>
 
@@ -999,28 +938,93 @@
 
     </tr>
 
+</table> --}}
+
+{{-- =========================================================
+     SIGNATURE DU DIRECTEUR DES OPÉRATIONS
+========================================================= --}}
+
+<table class="signature-table">
+
+    <tr>
+
+        <td>
+
+            <div class="signature-title">
+                La Direction
+            </div>
+
+            @if(!empty($signatoryUrl))
+
+                <img
+                    src="{{ $signatoryUrl }}"
+                    class="signature-image"
+                    alt="Signature du Directeur des opérations"
+                >
+
+            @else
+
+                <div style="height: 65px;"></div>
+
+            @endif
+
+            <div class="signature-name">
+                {{ $signatoryName ?? '' }}
+            </div>
+
+        </td>
+
+    </tr>
+
 </table>
 
 
 {{-- =========================================================
-     PIED DE PAGE
+     PIED DE PAGE OFFICIEL CAS
 ========================================================= --}}
 
-<div class="footer">
+<table class="footer-info-fixed">
 
-    CAMEROUN ASSISTANCE SANITAIRE
+    <tr>
 
-    &nbsp; | &nbsp;
+       
 
-    BON DE COMMANDE :
+        <td class="footer-company">
 
-    BDC N&deg;{{ $formattedOrderNumber }}
+            BP : 2265 DOUALA CAMEROUN, 645 RUE BERTAUT BALI
 
-    &nbsp; | &nbsp;
+            <br>
 
-    Document généré électroniquement
+            Tél. H24 : (237) 233 42 14 14 • 233 42 15 15 •
+            233 42 20 20 • 233 42 48 91 • 233 43 91 91
 
-</div>
+            <br>
+
+            Fax : (237) 233 42 00 79 • 233 43 30 30 •
+            Email : administration@cas-assistance.com •
+            commercial@cas-asistance.com
+
+            <br>
+
+            www.cas-assistance.com
+
+            <br>
+
+            S.A. au capital de <strong>100 000 000 FCFA</strong>
+            – RC/DLA/1987/B/04790 – N° Empl.5613301 A –
+            NIU : M128800000469U
+
+            <br>
+
+            Autorisation Arrêté Ministériel N°
+            <strong>1982/A/MINSANTE/SG/DOSTS/SDSSP</strong>
+            du 07 juin 2010
+
+        </td>
+
+    </tr>
+
+</table>
 
 </body>
 </html>

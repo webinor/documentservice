@@ -4,20 +4,30 @@ namespace App\Services\Purchase;
 
 use App\Models\RequestOrder;
 use App\Services\Supplier\SupplierServiceClient;
+use Exception;
 
 class RequestOrderPdfDataBuilder
 {
-    protected $amountToWords;
+    protected FrenchAmountToWords $amountToWords;
 
-    private SupplierServiceClient $supplierServiceClient;
+    private   SupplierServiceClient $supplierServiceClient;
+
+    protected PurchaseOrderSignatoryService $signatoryService;
+
 
     public function __construct(
         FrenchAmountToWords $amountToWords,
-        SupplierServiceClient $supplierServiceClient
+        SupplierServiceClient $supplierServiceClient,
+    PurchaseOrderSignatoryService $signatoryService
+
     ) {
         $this->amountToWords = $amountToWords;
         $this->supplierServiceClient = $supplierServiceClient;
+    $this->signatoryService = $signatoryService;
+
     }
+
+
 
     public function build(RequestOrder $requestOrder): array
     {
@@ -26,6 +36,50 @@ class RequestOrderPdfDataBuilder
             'paymentSchedules',
             'supplierQuote'
         ]);
+
+
+        $responsibilityCode = config(
+    'services.purchase.purchase_order_signatory_responsibility'
+);
+
+        //  throw new Exception($responsibilityCode);
+
+
+if (empty($responsibilityCode)) {
+    throw new \Exception(
+        'La responsabilité du signataire du bon de commande n’est pas configurée.'
+    );
+}
+
+$signatoryData = $this->signatoryService->getSignatory(
+    $responsibilityCode
+);
+
+
+$signatory = $signatoryData['employee'] ?? null;
+
+if (!$signatory) {
+    throw new \Exception(
+        'Impossible de récupérer le Directeur des opérations.'
+    );
+}
+
+
+$signatoryName = trim(
+    ($employee['civilite'] ?? '') . ' ' .
+    ($employee['nom'] ?? '') . ' ' .
+    ($employee['prenom'] ?? '')
+);
+
+$signatorySignatureUrl = isset(
+                                $signatory['signature']
+                            )
+                                ? 
+                                    'http://localhost:8088/storage/'.
+                                    $signatory['signature']
+                                : null;
+
+
 
         /*
          * =====================================================
@@ -135,6 +189,10 @@ class RequestOrderPdfDataBuilder
             'currency' => config('purchase.pdf.currency', 'FCFA'),
 
             'logoPath' => is_file($logoPath) ? $logoPath : null,
+
+            'signatoryName' => $signatoryName,
+
+               'signatoryUrl' => $signatorySignatureUrl
         ];
     }
 }

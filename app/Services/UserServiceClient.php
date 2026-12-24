@@ -3,6 +3,8 @@
 namespace App\Services;
 
 // use Exception;
+
+use Exception;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -66,6 +68,70 @@ class UserServiceClient
         "0.permissions.bypass",
         false
     );
+
+}
+
+
+/**
+ * Récupère plusieurs employés en une seule requête
+ * à partir de leurs identifiants.
+ *
+ * Endpoint UserService :
+ * GET /employees-by-ids?ids=1,2,3
+ *
+ * @param array $employeeIds
+ * @return array
+ * @throws \Exception
+ */
+public function getEmployeesByIds(array $employeeIds): array
+{
+    $employeeIds = array_values(
+        array_unique(
+            array_filter(
+                array_map('intval', $employeeIds)
+            )
+        )
+    );
+
+    if (empty($employeeIds)) {
+        return [];
+    }
+
+    $response = $this->client()->get(
+        '/employees-by-ids',
+        [
+            'ids' => implode(',', $employeeIds),
+        ]
+    );
+
+    if ($response->failed()) {
+        Log::error(
+            'Impossible de récupérer les employés depuis le UserService.',
+            [
+                'employee_ids' => $employeeIds,
+                'status' => $response->status(),
+                'response' => $response->body(),
+            ]
+        );
+
+        throw new \Exception(
+            'UserService unavailable while retrieving employees: '
+            . $response->body()
+        );
+    }
+
+        //  throw new Exception(json_encode($response->json()));
+
+
+    $employees = $response->json('data', []);
+
+    if (!is_array($employees)) {
+        throw new \UnexpectedValueException(
+            'Invalid response from UserService: expected employees array.'
+        );
+    }
+
+    return $employees;
 }
 
 /**
