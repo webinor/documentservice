@@ -43,6 +43,7 @@ class StoreAttachmentRequest extends FormRequest
         if ($this->selectedCategory=="Payment") {
             $rules += [
                 'attachment_number' => 'nullable|string', // max 10MB
+                'comment' => 'required|string', // max 10MB
             ];
         }
         else if($this->selectedCategory=="Engagment"){

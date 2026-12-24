@@ -14,7 +14,8 @@ class Attachment extends Model
         'document_id',
         'attachment_type_id',
         'created_by',
-        'attachment_number'
+        'attachment_number',
+        'comment'
     ];
 
     public function file()

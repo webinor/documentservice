@@ -101,16 +101,20 @@ public function getSettlementAmount(
        
 
 
+//   throw new Exception($schedule);
+
     
 
-    if (!$schedule) {
+    if (!$schedule) {//aucun paiement initial
 
-       
+    
+    return 0;
+
     $selectedSupplierQuote = $this->selectedSupplierQuote;
 
     return $selectedSupplierQuote->amount;
 
-    return 0;
+    
 
         throw new Exception(
             "Aucune échéance de paiement initial trouvée pour ce bon de commande."
@@ -118,16 +122,28 @@ public function getSettlementAmount(
     }
 
 
-    $hasFinancialTransaction = $this->financialTransactions()
+    $paymentDirectSupplier = $purchaseOrder->payment_mode == "DIRECT_SUPPLIER";
+    $paymentByAgent = $purchaseOrder->payment_mode == "ASSIGNED_AGENT";
+
+      $hasFinancialTransaction = $this->financialTransactions()
         ->where('transaction_type_code', 'PURCHASE_ADVANCE')
         ->exists();
 
-    if ($hasFinancialTransaction) {
 
-    return 0;
+
+    if ($paymentDirectSupplier) {
+
+    return $schedule->amount;
         
-    
     }
+
+    if ($paymentByAgent) {
+
+      return $schedule->amount;
+    }
+
+
+  
 
     // return abs( $schedule->amount - $schedule->paid_amount ) ;
     return abs( $schedule->paid_amount ) ;
@@ -138,7 +154,13 @@ public function getSettlementAmount(
 
     else if($transaction_type_code === 'PURCHASE_SETTLEMENT'){
 
-    return abs( $schedule->amount - $schedule->paid_amount ) ;
+
+    if ($schedule) {
+
+         return abs( $schedule->amount - $schedule->paid_amount ) ;
+        
+    }
+
 
     return 0;
 

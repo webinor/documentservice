@@ -794,7 +794,7 @@ public function download_document(
     if (Str::isUuid($documentId)) {
 
         $document = Document::with([
-            "attachments.attachmentType",
+            "attachments.attachmentType.attachmentTypeCategory",
             "attachments.file",
             "document_references.documentReferenceType",
         ])->whereUuid($documentId)->firstOrFail();
@@ -802,7 +802,7 @@ public function download_document(
     } else {
 
         $document = Document::with([
-            "attachments.attachmentType",
+            "attachments.attachmentType.attachmentTypeCategory",
             "attachments.file",
             "document_references.documentReferenceType",
         ])->findOrFail($documentId);
@@ -821,6 +821,8 @@ public function download_document(
             "id" => $attachment->id,
             "attachment_number" => $attachment->attachment_number,
             "attachment_type_id" => $attachment->attachment_type_id,
+            "attachment_type" => $attachment->attachmentType,
+            "comment" => $attachment->comment,
 
             "generation_mode" =>
                 $attachment->attachmentType->generation_mode ?? null,
@@ -828,8 +830,9 @@ public function download_document(
             "attachment_type_slug" =>
                 optional($attachment->attachmentType)->slug ?? "--",
 
-            "name" =>
-                optional($attachment->attachmentType)->name ?? "--",
+            "name" =>   optional($attachment->attachmentType)->name ?? "--",
+
+            
 
             "created_by_id" => $attachment->created_by,
 
@@ -963,11 +966,11 @@ public function download_document(
 
         return [
             "id" => $att["id"],
-            "name" =>
-                "{$att["name"]}{$attachmentNumber}{$authorPart} {$generatedLabel} {$att["created_at"]}",
-
+            "name" => "{$att["name"]}{$attachmentNumber}{$authorPart} {$generatedLabel} {$att["created_at"]}",
             "url" => $att["url"],
+            "comment" => $att["comment"],
             "slug" => $att["attachment_type_slug"],
+            "attachment_type" => $att['attachment_type']
         ];
     });
 

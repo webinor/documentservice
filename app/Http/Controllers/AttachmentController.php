@@ -63,6 +63,7 @@ class AttachmentController extends Controller
      * @return \Illuminate\Http\Response
      */
     public function store(StoreAttachmentRequest $request,
+        string $documentUuid,
         DocumentService $documentService
     
     )
@@ -147,8 +148,8 @@ class AttachmentController extends Controller
                 $attachment = Attachment::create([
                     "document_id" => $document->id,
                     "attachment_type_id" => $validated["attachmentType"],
-                    "attachment_number" =>
-                        $validated["attachment_number"] ?? null,
+                    "attachment_number" => $validated["attachment_number"] ?? null,
+                    "comment" => $validated["comment"] ?? null,
                     "created_by" => $user["id"],
                 ]);
 
@@ -360,11 +361,177 @@ class AttachmentController extends Controller
      * @return \Illuminate\Http\Response
      */
     public function update(
-        UpdateAttachmentRequest $request,
-        Attachment $attachment
-    ) {
-        //
+    UpdateAttachmentRequest $request,
+    string $document,
+    Attachment $attachment,
+    DocumentService $documentService
+) {
+    // return
+    $validated = $request->validated();
+
+    $newFilePath = null;
+    $oldFilePath = null;
+    $fileWasReplaced = false;
+
+    try {
+        DB::beginTransaction();
+
+        /*
+        |--------------------------------------------------------------------------
+        | 1. Vérifier le document
+        |--------------------------------------------------------------------------
+        */
+
+        $document = $documentService->getDoc(
+            $validated['documentId']
+        );
+
+        if (!$document || $attachment->document_id != $document->id) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Cette pièce jointe n’appartient pas au document indiqué.',
+            ], 403);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | 2. Vérifier le numéro de pièce
+        |--------------------------------------------------------------------------
+        */
+
+        $existingAttachment = Attachment::where(
+            'attachment_number',
+            $validated['attachment_number'] ?? null
+        )
+            ->whereNotNull('attachment_number')
+            ->where('id', '!=', $attachment->id)
+            ->first();
+
+        if ($existingAttachment) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Ce numéro de pièce est déjà utilisé.',
+                'errors' => [
+                    'attachment_number' => [
+                        'Ce numéro de pièce est déjà rattaché à une autre pièce jointe.',
+                    ],
+                ],
+            ], 422);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | 3. Mettre à jour les informations de la pièce jointe
+        |--------------------------------------------------------------------------
+        */
+
+        $attachment->attachment_type_id =
+            $validated['attachmentType'];
+
+        $attachment->attachment_number =
+            $validated['attachment_number'] ?? null;
+
+        $attachment->comment =
+            $validated['comment'] ?? null;
+
+        $attachment->save();
+
+        /*
+        |--------------------------------------------------------------------------
+        | 4. Remplacer le fichier si un nouveau fichier est transmis
+        |--------------------------------------------------------------------------
+        */
+
+        if ($request->hasFile('attachment')) {
+
+            $uploadedFile = $request->file('attachment');
+
+            // Récupérer l'ancien fichier.
+            $file = $attachment->file;
+
+            if ($file) {
+                $oldFilePath = 'documents_attachments/' . $file->path;
+            }
+
+            // Générer le nouveau nom.
+            $fileName = Str::random(20)
+                . '_'
+                . time()
+                . '.'
+                . $uploadedFile->extension();
+
+            $newFilePath = 'documents_attachments/' . $fileName;
+
+            // Enregistrer physiquement le nouveau fichier.
+            $uploadedFile->move(
+                storage_path('app/public/documents_attachments'),
+                $fileName
+            );
+
+            $fileWasReplaced = true;
+
+            // Créer ou mettre à jour l'enregistrement File.
+            if (!$file) {
+                $file = new File();
+            }
+
+            $file->path = $fileName;
+            $file->type = $uploadedFile->getClientMimeType();
+            $file->size = $uploadedFile->getSize();
+
+            $attachment->file()->save($file);
+        }
+
+        DB::commit();
+
+        /*
+        |--------------------------------------------------------------------------
+        | 5. Supprimer l'ancien fichier après validation de la transaction
+        |--------------------------------------------------------------------------
+        */
+
+        if ($fileWasReplaced && $oldFilePath) {
+            Storage::disk('public')->delete($oldFilePath);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | 6. Régénérer la miniature PDF
+        |--------------------------------------------------------------------------
+        */
+
+        if ($fileWasReplaced) {
+            GeneratePdfThumbnail::dispatch($attachment);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pièce jointe modifiée avec succès.',
+            'data' => $attachment->load(['file', 'attachmentType']),
+        ], 200);
+
+    } catch (\Throwable $th) {
+
+        DB::rollBack();
+
+        // Nettoyer le nouveau fichier en cas d'échec.
+        if ($newFilePath && Storage::disk('public')->exists($newFilePath)) {
+            Storage::disk('public')->delete($newFilePath);
+        }
+
+        report($th);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Une erreur est survenue lors de la modification de la pièce jointe.',
+            'error' => $th->getMessage(),
+        ], 500);
     }
+}
 
     /**
      * Remove the specified resource from storage.

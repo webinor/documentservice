@@ -1164,7 +1164,8 @@ Route::get(
         /**
          * 📌 AttachmentController
          */
-        Route::post("/attachments", [AttachmentController::class, "store"]);
+        Route::post("{document}/attachments", [AttachmentController::class, "store"]);
+        Route::put("{document}/attachments/{attachment}", [AttachmentController::class, "update"]);
         Route::post("/document-references", [DocumentReferenceController::class, "store"]);
         Route::put("/document-references/{documentReference}", [DocumentReferenceController::class, "update"]);
 
