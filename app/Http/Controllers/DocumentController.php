@@ -246,6 +246,163 @@ class DocumentController extends Controller
         return response()->json($documents);
     }
 
+    private function storeUploadedAttachment(
+    $file,
+    Document $document,
+    array $user_connected,
+    $attachment_slug
+) {
+    if (!$file || !$file->isValid()) {
+        throw new \Exception(
+            "Le fichier transmis est invalide."
+        );
+    }
+
+    // Récupérer les informations AVANT le déplacement.
+    $originalName = $file->getClientOriginalName();
+    $mimeType = $file->getClientMimeType();
+    $size = $file->getSize();
+    $extension = $file->extension();
+
+    $attachmentType = AttachmentType::whereSlug(
+        $attachment_slug
+    )->first();
+
+    if (!$attachmentType) {
+        throw new \Exception(
+            "Type de pièce jointe introuvable : {$attachment_slug}"
+        );
+    }
+
+    $fileName = Str::random(20)
+        . '_'
+        . time()
+        . '.'
+        . $extension;
+
+    $directory = storage_path(
+        'app/public/documents_attachments'
+    );
+
+    if (!is_dir($directory)) {
+        mkdir($directory, 0755, true);
+    }
+
+    $file->move($directory, $fileName);
+
+    try {
+        $attachment = new Attachment();
+
+        $attachment->document_id = $document->id;
+        $attachment->is_main = true;
+        $attachment->source = 'UPLOAD';
+        $attachment->created_by = $user_connected['id'];
+        $attachment->attachment_type_id = $attachmentType->id;
+
+        $attachment->save();
+
+        $fileModel = new File();
+
+        $fileModel->name = $originalName;
+        $fileModel->path =
+            'documents_attachments/' . $fileName;
+        $fileModel->type = $mimeType;
+        $fileModel->size = $size;
+
+        $attachment->file()->save($fileModel);
+
+        GeneratePdfThumbnail::dispatch($attachment);
+
+        return $attachment;
+
+    } catch (\Throwable $exception) {
+
+        Storage::disk('public')->delete(
+            'documents_attachments/' . $fileName
+        );
+
+        throw $exception;
+    }
+}
+private function deletePhysicalAttachmentFiles(array $paths)
+{
+    foreach (array_unique($paths) as $path) {
+        Storage::disk('public')->delete($path);
+    }
+}
+
+private function deleteDocumentAttachments(
+    Document $document,
+    array $attachmentIds
+) {
+    $pathsToDelete = [];
+
+    if (empty($attachmentIds)) {
+        return $pathsToDelete;
+    }
+
+    $attachments = Attachment::where(
+        'document_id',
+        $document->id
+    )
+        ->whereIn('id', $attachmentIds)
+        ->with('file')
+        ->get();
+
+    foreach ($attachments as $attachment) {
+        $file = $attachment->file;
+
+        if ($file) {
+            if (!empty($file->path)) {
+                $pathsToDelete[] = $file->path;
+            }
+
+            $file->delete();
+        }
+
+        $attachment->delete();
+    }
+
+    return $pathsToDelete;
+}
+
+    private function handleUploadedFiles(
+    $request,
+    Document $document,
+    array $user_connected,
+    $input,
+    $attachment_slug
+) {
+    $files = $request->file($input, []);
+
+    if (!$files) {
+        return [];
+    }
+
+    if (!is_array($files)) {
+        $files = [$files];
+    }
+
+    $attachments = [];
+
+    foreach ($files as $file) {
+        if (!$file || !$file->isValid()) {
+            throw new \Exception(
+                "Une pièce jointe transmise est invalide."
+            );
+        }
+
+        $attachments[] = $this->storeUploadedAttachment(
+            $file,
+            $document,
+            $user_connected,
+            $attachment_slug
+        );
+    }
+
+    return $attachments;
+}
+
     /**
      * Formate récursivement un tableau ou une collection
      *
@@ -1427,7 +1584,7 @@ Un nouveau courrier a été déposé dans votre espace documentaire\n. Objet: {$
 
                       // Gestion des pièces jointes
 if ($request->hasFile('attachments')) {
-    $this->handleUploadedFile(
+    $this->handleUploadedFiles(
         $request,
         $document,
         $user_connected,
@@ -1575,7 +1732,7 @@ $actorId = $validated['actor']
 
                       // Gestion des pièces jointes
 if ($request->hasFile('attachments')) {
-    $this->handleUploadedFile(
+    $this->handleUploadedFiles(
         $request,
         $document,
         $user_connected,
@@ -1821,44 +1978,7 @@ if ($request->hasFile('attachments')) {
     return $attachment;
 }
 
-    private function OldhandleUploadedFile(
-        $request,
-        Document $document,
-        array $user_connected,
-        $input,
-        $attachment_slug
-    ) {
-        $file = $request->file($input);
-
-        $fileName = Str::random(20) . "_" . time() . "." . $file->extension();
-        $type = $file->getClientMimeType();
-        $size = $file->getSize();
-
-        $file->move(
-            storage_path("app/public/documents_attachments"),
-            $fileName
-        );
-
-        $attachment = new Attachment();
-        $attachment->document_id = $document->id;
-        $attachment->is_main = true;
-        $attachment->source = "UPLOAD";
-        $attachment->created_by = $user_connected["id"];
-        $attachment->attachment_type_id = AttachmentType::whereSlug(
-            $attachment_slug
-        )->first()->id;
-        $attachment->save();
-
-        $fileModel = new File();
-        $fileModel->path = $fileName;
-        $fileModel->type = $type;
-        $fileModel->size = $size;
-
-        $attachment->file()->save($fileModel);
-
-        // Lancer le Job en arrière-plan
-        GeneratePdfThumbnail::dispatch($attachment);
-    }
+  
 
     private function handleLinkedDocument(
         array $validated,
@@ -1977,6 +2097,9 @@ private function getFilteredDocuments(Request $request)
     $documentTypes = $request->input('documentTypes', []);
     $filters = $request->input('filters', []);
 
+            // throw new \Exception(json_encode($userId));
+
+
     $shouldEnrich = filter_var(
         $request->input('shouldEnrich', true),
         FILTER_VALIDATE_BOOLEAN
@@ -2075,6 +2198,9 @@ private function getFilteredDocuments(Request $request)
 
     $query->whereIn('id', $ids);
 
+
+   
+
     /*
      * Filtre sur le créateur ou le bénéficiaire.
      */
@@ -2105,6 +2231,8 @@ private function getFilteredDocuments(Request $request)
         });
     }
 
+  
+
     $logPerf('04_BUILD_BASE_QUERY', [
         'duration_ms' => round(
             (microtime(true) - $queryStart) * 1000,
@@ -2129,6 +2257,9 @@ private function getFilteredDocuments(Request $request)
     }
 
     if (!empty($filters['employee_id'])) {
+
+            // throw new \Exception(json_encode($documentTypes));
+
         $query->whereActorId($filters['employee_id']);
     }
 
@@ -2152,6 +2283,8 @@ private function getFilteredDocuments(Request $request)
             '%' . $filters['reference'] . '%'
         );
     }
+
+        
 
     if (!empty($filters['supplier_type'])) {
         $query->whereHas(
@@ -2184,6 +2317,8 @@ private function getFilteredDocuments(Request $request)
             }
         );
     }
+
+
 
     /*
      * Normalisation des dates.
@@ -2222,6 +2357,8 @@ private function getFilteredDocuments(Request $request)
         );
     }
 
+        
+
     $logPerf('05_SIMPLE_FILTERS', [
         'duration_ms' => round(
             (microtime(true) - $simpleFiltersStart) * 1000,
@@ -2241,11 +2378,17 @@ private function getFilteredDocuments(Request $request)
 
     $filterServiceStart = microtime(true);
 
+    //   $count = $query->count();
+
+            // throw new \Exception(json_encode($filters));
+
     $query = $this->documentFilterService->apply(
         $query,
         $filters,
         $documentTypes
     );
+
+    
 
     $logPerf('06_DOCUMENT_FILTER_SERVICE', [
         'duration_ms' => round(
@@ -2299,6 +2442,9 @@ private function getFilteredDocuments(Request $request)
 
         $count = $query->count();
 
+            // throw new \Exception(json_encode($count));
+
+
         $logPerf('08_STAT_COUNT', [
             'duration_ms' => round(
                 (microtime(true) - $countStart) * 1000,
@@ -2318,6 +2464,9 @@ private function getFilteredDocuments(Request $request)
 
 
     $documents = $query->orderByDesc('id')->get();
+
+            // throw new \Exception(json_encode($documents));
+
 
    
 
@@ -2456,9 +2605,7 @@ private function getFilteredDocuments(Request $request)
         $request->input("isStat", false),
         FILTER_VALIDATE_BOOLEAN);
 
-//             throw new \Exception(
-//     "created_at = " 
-// );
+            // throw new \Exception(json_encode($ids));
 
         if ($from == "command" ) {
              $query = Document::query();
@@ -2833,7 +2980,240 @@ public function batchEnrich(
      * @param  \App\Models\Misc\Document  $document
      * @return \Illuminate\Http\Response
      */
-    public function update(UpdateDocumentRequest $request, 
+
+    public function update(
+    UpdateDocumentRequest $request,
+    DocumentService $documentService,
+    DocumentDataManager $documentDataManager,
+    string $document_uuid
+) {
+    $document = $documentService->getDoc($document_uuid);
+
+    $pathsToDelete = [];
+
+    try {
+        DB::beginTransaction();
+// return
+        $validated = $request->validated();
+
+        $user_connected = $request->get('user');
+
+        if (!is_array($user_connected) || empty($user_connected['id'])) {
+            throw new \Exception(
+                "Utilisateur connecté introuvable."
+            );
+        }
+
+        /*
+         * Informations du prestataire.
+         */
+        if (
+            isset($validated['prestataire']) &&
+            $validated['prestataire']
+        ) {
+            $supplier = getSupplierInfo(
+                $validated['prestataire']
+            );
+
+            if ($supplier) {
+                $validated['dueDate'] = isset($supplier['dueDate'])
+                    ? now()->addDays($supplier['dueDate'])
+                    : null;
+
+                $validated['provider_name'] =
+                    $supplier['name'] ?? null;
+            }
+        }
+
+        /*
+         * Calcul du montant total.
+         */
+        if (isset($validated['libelles'])) {
+            $validated['montant'] = collect(
+                $validated['libelles']
+            )->sum(function ($ligne) {
+                $quantite = (float) (
+                    $ligne['quantite'] ?? 1
+                );
+
+                $montant = (float) (
+                    $ligne['montant'] ?? 0
+                );
+
+                return $quantite * $montant;
+            });
+        }
+
+          $destinationServiceId = $validated['destination_service_id'] ?? null;
+$clientId = $validated['client_id'] ?? null;
+
+$actorType = !empty($destinationServiceId)
+    ? 'DEPARTMENT'
+    : (!empty($clientId) ? 'CLIENT' : 'EMPLOYEE');
+
+$actorId = $validated['actor']
+    ?? $validated['actor_collaborator']
+    ?? $validated['beneficiaire']
+    ?? $destinationServiceId
+    ?? $clientId
+    ?? 0;
+
+        /*
+         * Mise à jour des informations générales.
+         */
+        $document->update([
+            'title' => $validated['titre'],
+
+            'amount' => $validated['montant'] ?? null,
+
+            'prestataire_name' =>
+                $validated['provider_name'] ?? null,
+
+            'department_id' =>
+                $validated['departement'] ?? null,
+
+            'updated_at' => now(),
+
+            'actor_type' => $actorType,
+
+            'actor_id' =>   $actorId
+        ]);
+
+        /*
+         * Mise à jour des données métier.
+         */
+        $documentDataManager->update(
+            $document,
+            $validated
+        );
+
+        /*
+         * Ajout de la facture.
+         */
+        if ($request->hasFile('facture')) {
+            $this->handleUploadedFile(
+                $request,
+                $document,
+                $user_connected,
+                'facture',
+                'facture-originale'
+            );
+        }
+
+        /*
+         * Suppression des pièces jointes sélectionnées.
+         *
+         * Les identifiants ont déjà été validés par
+         * UpdateDocumentRequest et sont également limités
+         * au document courant dans cette méthode.
+         */
+        $attachmentIdsToDelete = $validated[
+            'attachments_to_delete'
+        ] ?? [];
+
+        $pathsToDelete = $this->deleteDocumentAttachments(
+            $document,
+            $attachmentIdsToDelete
+        );
+
+        /*
+         * Ajout des nouvelles pièces jointes.
+         */
+        if ($request->hasFile('attachments')) {
+            $this->handleUploadedFiles(
+                $request,
+                $document,
+                $user_connected,
+                'attachments',
+                'autre'
+            );
+        }
+
+        /*
+         * Association éventuelle à un autre document.
+         */
+        if (isset($validated['linkedDocument'])) {
+            $this->handleLinkedDocument(
+                $validated,
+                $document,
+                $user_connected
+            );
+        }
+
+        /*
+         * Préparation des données du workflow.
+         */
+        $workflowServiceUrl = config(
+            'services.workflow_service.base_url'
+        );
+
+        $payload = [
+            'document_id' => $document->id,
+            'document_uuid' => $document->uuid,
+        ];
+
+        /*
+         * Validation et enregistrement SQL terminés.
+         */
+        DB::commit();
+
+        /*
+         * Suppression physique après le commit.
+         */
+        $this->deletePhysicalAttachmentFiles(
+            $pathsToDelete
+        );
+
+        /*
+         * Reprise du workflow.
+         */
+        $instanceResponse = Http::withToken(
+            $request->bearerToken()
+        )
+            ->acceptJson()
+            ->post(
+                $workflowServiceUrl
+                    . '/workflow-instances/'
+                    . $document->uuid
+                    . '/continue',
+                $payload
+            );
+
+        if ($instanceResponse->failed()) {
+            return response()->json([
+                'success' => false,
+                'message' =>
+                    'Le document a été modifié, mais la reprise du workflow a échoué.',
+
+                'backend-message' =>
+                    $instanceResponse->body(),
+            ], 500);
+        }
+
+        $document->refresh();
+        $document->load('attachments.file');
+
+        return response()->json([
+            // 'success' => true,
+            'success' => true,
+
+            'message' =>
+                'Document modifié avec succès et workflow démarré',
+
+            'document' => $document,
+
+            'workflow_instance' =>
+                $instanceResponse->json(),
+        ], 200);
+    } catch (\Throwable $th) {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+
+        throw $th;
+    }
+}
+    public function Oldupdate(UpdateDocumentRequest $request, 
      DocumentService $documentService,
      DocumentDataManager $documentDataManager,
     string $document_uuid

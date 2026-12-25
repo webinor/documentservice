@@ -40,35 +40,46 @@ class StoreDocumentRequest extends FormRequest
         ];
     }
 
-    return DocumentValidationRules::for(
-        $type->slug,
-        $this
-    );
+       $rules = DocumentValidationRules::for(
+            $type->slug,
+            $this
+        );
+
+        // $rules['attachments'] = 'sometimes|array';
+        // $rules['attachments.*'] = 'file|max:10240';
+
+        return $rules;
 }
 
 
 /**
  * Messages de validation personnalisés.
  */
-public function messages()
-{
-    return [
-        /*
-         * DEMANDE D'ACHAT
-         */
-        'case_number.required' =>
-            'Le numéro de dossier est obligatoire pour un achat externe.',
+  public function messages()
+    {
+        return [
+            'case_number.required' =>
+                'Le numéro de dossier est obligatoire pour un achat externe.',
 
-        'case_number.regex' =>
-            'Le numéro de dossier doit respecter le format YY/NNNN (exemple : 26/0034).',
+            'case_number.regex' =>
+                'Le numéro de dossier doit respecter le format YY/NNNN (exemple : 26/0034).',
 
-        'customer.required' =>
-            'Le client est obligatoire pour un achat externe.',
+            'customer.required' =>
+                'Le client est obligatoire pour un achat externe.',
 
-        'destination_service_id.required' =>
-            'Le service destinataire est obligatoire pour un achat interne.',
-    ];
-}
+            'destination_service_id.required' =>
+                'Le service destinataire est obligatoire pour un achat interne.',
+
+            'attachments.array' =>
+                'Les pièces jointes doivent être transmises sous forme de liste.',
+
+            'attachments.*.file' =>
+                'Chaque pièce jointe doit être un fichier valide.',
+
+            'attachments.*.max' =>
+                'Chaque pièce jointe ne doit pas dépasser 10 Mo.',
+        ];
+    }
 
 
 }

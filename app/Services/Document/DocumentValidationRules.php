@@ -153,7 +153,27 @@ class DocumentValidationRules
                                     'libelles.*.montant' => 'nullable|numeric|min:1',
                                     'libelles.*.specification' => 'nullable|string',
 
-                                    'attachments' => 'nullable',
+                                    // 'attachments' => 'nullable',
+                                    'attachments' => 'sometimes|array',
+                                    'attachments.*' => 'file|max:10240',
+
+
+
+
+        // ['attachments_to_delete'] = 'sometimes|array',
+
+        // ['attachments_to_delete.*'] = [
+        //     'integer',
+        //     Rule::exists('attachments', 'id')->where(
+        //         function ($query) use ($document) {
+        //             $query->where(
+        //                 'document_id',
+        //                 $document->id
+        //             );
+        //         }
+        //     ),
+        // ]
+
             ],
 
             /*
