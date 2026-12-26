@@ -1289,24 +1289,25 @@ public function download_document(
         ]);
     }
 
-    public function getAvailableActions(Request $request, $id)
+    public function getAvailableActions(Request $request, DocumentService $documentService, $id)
     {
         $user = $request->get("user");
 
         
 
+        $document = $documentService->getDoc($id);
 
-           if (Str::isUuid($id)) {
+//            if (Str::isUuid($id)) {
    
-           $document = Document::whereUuid($id)->first();
+//            $document = Document::whereUuid($id)->first();
          
-} else {
+// } else {
     
 
- $document = Document::findOrFail($id);
+//  $document = Document::findOrFail($id);
 
 
-}
+// }
 
 
 
@@ -2599,52 +2600,49 @@ private function getFilteredDocuments(Request $request)
     public function getDocumentsByIds(Request $request)
     {
 
-      $ids = $request->input("ids", []);
-      $from = $request->input("from", null);
-          $isStat = filter_var(
-        $request->input("isStat", false),
-        FILTER_VALIDATE_BOOLEAN);
+                $ids = $request->input("ids", []);
+                $from = $request->input("from", null);
+                    $isStat = filter_var(
+                    $request->input("isStat", false),
+                    FILTER_VALIDATE_BOOLEAN);
 
-            // throw new \Exception(json_encode($ids));
+                        // throw new \Exception(json_encode($ids));
 
-        if ($from == "command" ) {
-             $query = Document::query();
-             $query->whereIn("id", $ids);
-            return  $query->get();
-        }
+                    if ($from == "command" ) {
+                        $query = Document::query();
+                        $query->whereIn("id", $ids);
+                        return  $query->get();
+                    }
 
-           $documents = $this->getFilteredDocuments(
-        $request
-    );
-
-//                 throw new \Exception(
-//     "created_at = " 
-// );
+                    $documents = $this->getFilteredDocuments(
+                    $request
+                );
 
 
-            if ($isStat) {
-        return response()->json([
-             $documents
-        ]);
-    }
+
+                        if ($isStat) {
+                    return response()->json([
+                        $documents
+                    ]);
+                }
 
 
 
 
-        $formatRules = [
-            "amount" => fn($v) => number_format($v, 0, ",", "."), // 500000 → 500.000
-            // "created_at" => fn($v) => \Carbon\Carbon::parse($v)->format(
-            //     "d-m-Y H:i"
-            // ),
-        ];
+                    $formatRules = [
+                        "amount" => fn($v) => number_format($v, 0, ",", "."), // 500000 → 500.000
+                        // "created_at" => fn($v) => \Carbon\Carbon::parse($v)->format(
+                        //     "d-m-Y H:i"
+                        // ),
+                    ];
 
 
 
-        $formattedDocuments = $documents->map(
-            fn($doc) => $this->formatRecursive($doc, $formatRules)
-        );
+                    $formattedDocuments = $documents->map(
+                        fn($doc) => $this->formatRecursive($doc, $formatRules)
+                    );
 
-        return response()->json($formattedDocuments);
+                    return response()->json($formattedDocuments);
     }
 
 
