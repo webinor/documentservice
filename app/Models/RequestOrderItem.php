@@ -84,7 +84,7 @@ public function receipts(): BelongsToMany
 {
     return $this->belongsToMany(
         PurchaseReceipt::class,
-        'purchase_receipt_request_order_item',
+        'purchase_receipt_request_order_items',
         'request_order_item_id',
         'purchase_receipt_id'
     )
