@@ -29,11 +29,8 @@ class DocumentOwnershipService
                 'actor_id',
             ])
             ->where(function ($query) use ($userId, $employeeId) {
-
-                // Documents dont l'utilisateur est propriétaire.
                 $query->where('created_by', $userId);
 
-                // Documents dont l'utilisateur est bénéficiaire.
                 if ($employeeId !== null) {
                     $query->orWhere(function ($subQuery) use ($employeeId) {
                         $subQuery
@@ -42,6 +39,17 @@ class DocumentOwnershipService
                     });
                 }
             })
-            ->get();
+            ->get()
+            ->map(function (Document $document) {
+                return [
+                    'id' => $document->id,
+                    'uuid' => $document->uuid,
+                    'document_type_id' => $document->document_type_id,
+                    'created_by' => $document->created_by,
+                    'actor_type' => $document->actor_type,
+                    'actor_id' => $document->actor_id,
+                ];
+            });
     }
+
 }

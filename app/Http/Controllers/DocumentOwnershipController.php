@@ -5,12 +5,11 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Services\Document\DocumentOwnershipService;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class DocumentOwnershipController extends Controller
 {
-    protected $documentOwnershipService;
+    protected DocumentOwnershipService $documentOwnershipService;
 
     public function __construct(
         DocumentOwnershipService $documentOwnershipService
