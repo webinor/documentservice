@@ -814,9 +814,9 @@ public function resolveActor(
 
     if (array_key_exists($cacheKey, self::$actorCache)) {
 
-       Log::debug('UserServiceClient: cache hit', [
-        'actor_type' => $type,
-    ]);
+    //    Log::debug('UserServiceClient: cache hit', [
+    //     'actor_type' => $type,
+    // ]);
 
         return self::$actorCache[$cacheKey];
     }
@@ -882,14 +882,14 @@ public function resolveActor(
 
         self::$actorCache[$cacheKey] = $actor;
 
-        Log::debug(
-            'UserServiceClient: acteur chargé.',
-            [
-                'actor_type' => $type,
-                'duration_ms' => $duration,
-                'http_status' => $response->status(),
-            ]
-        );
+        // Log::debug(
+        //     'UserServiceClient: acteur chargé.',
+        //     [
+        //         'actor_type' => $type,
+        //         'duration_ms' => $duration,
+        //         'http_status' => $response->status(),
+        //     ]
+        // );
 
         return $actor;
 
