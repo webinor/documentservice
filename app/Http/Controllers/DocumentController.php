@@ -127,7 +127,8 @@ class DocumentController extends Controller
         ->with('document_type')
         ->get();
 
-    if ($forVisibility) {
+    if (false) {
+    // if ($forVisibility) {
         $result = $this->documentTypeEnricherManager
             ->enrichForVisibility($documents);
     } else {
@@ -2087,15 +2088,19 @@ private function getFilteredDocuments(Request $request)
             // throw new \Exception(json_encode($userId));
 
 
-    $shouldEnrich = filter_var(
-        $request->input('shouldEnrich', true),
-        FILTER_VALIDATE_BOOLEAN
-    );
+    $shouldEnrich = true;
+    
+    // filter_var(
+    //     $request->input('shouldEnrich', true),
+    //     FILTER_VALIDATE_BOOLEAN
+    // );
 
-    $shouldEnrichBatch = filter_var(
-        $request->input('shouldEnrichBatch', false),
-        FILTER_VALIDATE_BOOLEAN
-    );
+    $shouldEnrichBatch =  false;
+    
+    // filter_var(
+    //     $request->input('shouldEnrichBatch', false),
+    //     FILTER_VALIDATE_BOOLEAN
+    // );
 
     $isStat = filter_var(
         $request->input('isStat', true),
