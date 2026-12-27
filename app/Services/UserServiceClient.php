@@ -655,6 +655,11 @@ public function resolveActor(
     */
 
     if (array_key_exists($cacheKey, self::$actorCache)) {
+
+       Log::debug('UserServiceClient: cache hit', [
+        'actor_type' => $type,
+    ]);
+    
         return self::$actorCache[$cacheKey];
     }
 
