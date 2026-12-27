@@ -2599,9 +2599,13 @@ if ($shouldEnrichBatch) {
         'enriched_count' => $documentsEnrich->count(),
     ]);
 
+            // throw new \Exception(json_encode($userId));
+
     return $documentsEnrich;
 
 } 
+
+
 
 
 if ($shouldEnrich) {
