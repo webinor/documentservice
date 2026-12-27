@@ -10,6 +10,7 @@ use App\Http\Controllers\DepartmentDocumentTypeController;
 use App\Http\Controllers\DocumentCapabilitiesController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\DocumentExportController;
+use App\Http\Controllers\DocumentOwnershipController;
 use App\Http\Controllers\DocumentPaymentController;
 use App\Http\Controllers\DocumentReferenceController;
 use App\Http\Controllers\DocumentReferenceTypeController;
@@ -730,6 +731,11 @@ Route::delete(
     [RequestOrderItemController::class, 'destroy']
 );
 
+
+Route::post(
+    '/documents/owned-or-beneficiary',
+    [DocumentOwnershipController::class, 'index']
+);
 
 
  /*
