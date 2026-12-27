@@ -2110,7 +2110,7 @@ private function getFilteredDocuments(Request $request)
     );
 
     $shouldEnrichBatch = filter_var(
-        $request->input('shouldEnrichBatch', false),
+        $request->input('shouldEnrichBatch', true),
         FILTER_VALIDATE_BOOLEAN
     );
 
@@ -2498,96 +2498,153 @@ $logPerf('09_EXECUTE_QUERY_AND_LOAD_RELATIONS', [
 */
 
 $enrichedDocs = null;
+/*
+|--------------------------------------------------------------------------
+| 10. Préparation des données de base
+|--------------------------------------------------------------------------
+|
+| On conserve exactement la structure utilisée auparavant.
+| Les bases sont indexées par ID pour éviter toute dépendance
+| à l'ordre ou aux index numériques de la Collection.
+|
+*/
+
+$baseDocuments = $documents->mapWithKeys(
+    function ($doc) {
+
+        $documentType = $doc->document_type;
+
+        if (!$documentType) {
+            throw new \RuntimeException(
+                "Type introuvable pour le document ID {$doc->id}"
+            );
+        }
+
+        if (!$documentType->enrichment_handler_class) {
+            throw new \RuntimeException(
+                "Aucun enricher pour {$documentType->name}"
+            );
+        }
+
+        return [
+            (int) $doc->id => [
+                'id' => $doc->id,
+                'code' => $doc->code,
+                'amount' => $doc->dynamic_amount,
+                'title' => $doc->title,
+                'date_due' => $doc->date_due,
+                'document_type_name' => $documentType->name,
+                'document_type_slug' => $documentType->slug,
+                'document_type_id' => $doc->document_type_id,
+                'type' => $documentType->name,
+                'status' => $doc->status,
+                'created_at' => $doc->created_at,
+                'created_by' => $doc->created_by,
+            ],
+        ];
+    }
+);
+
+
+/*
+|--------------------------------------------------------------------------
+| 11. Enrichissement en masse
+|--------------------------------------------------------------------------
+*/
 
 if ($shouldEnrichBatch) {
 
     $batchStart = microtime(true);
 
-    $enrichedDocs = $this->documentEnrichmentManager
-        ->enrichBatch($documents);
+    /*
+     * Un seul appel au gestionnaire.
+     *
+     * Le gestionnaire :
+     * - charge les relations en masse ;
+     * - charge les transactions en masse ;
+     * - charge les numéros de pièces en masse ;
+     * - appelle le handler métier adapté à chaque document.
+     */
+    $documentsEnrich =
+        $this->documentEnrichmentManager->enrichBatch(
+            $documents,
+            $baseDocuments
+        );
 
-    $logPerf('10_ENRICH_BATCH', [
+    /*
+     * Sécurité sur le résultat du gestionnaire.
+     */
+    if (!$documentsEnrich instanceof \Illuminate\Support\Collection) {
+        throw new \RuntimeException(
+            'Le gestionnaire d’enrichissement en masse doit retourner une Collection.'
+        );
+    }
+
+    if ($documentsEnrich->count() !== $documents->count()) {
+        throw new \RuntimeException(
+            sprintf(
+                'Enrichissement incomplet : %d documents reçus, %d documents enrichis.',
+                $documents->count(),
+                $documentsEnrich->count()
+            )
+        );
+    }
+
+    $logPerf('11_ENRICHMENT_BATCH', [
         'duration_ms' => round(
             (microtime(true) - $batchStart) * 1000,
             2
         ),
         'documents_count' => $documents->count(),
-        'result_type' => get_debug_type($enrichedDocs),
-        'result_count' => is_countable($enrichedDocs)
-            ? count($enrichedDocs)
-            : null,
+        'enriched_count' => $documentsEnrich->count(),
     ]);
+
+} elseif ($shouldEnrich) {
+
+    /*
+     * Mode individuel conservé pour les autres usages
+     * qui ne demandent pas explicitement un enrichissement batch.
+     */
+    $individualStart = microtime(true);
+
+    $documentsEnrich = $documents->map(
+        function ($doc) use ($baseDocuments) {
+
+            $base = $baseDocuments->get((int) $doc->id);
+
+            return $this->documentEnrichmentManager->enrich(
+                $doc,
+                $base
+            );
+        }
+    );
+
+    $logPerf('11_ENRICHMENT_INDIVIDUAL', [
+        'duration_ms' => round(
+            (microtime(true) - $individualStart) * 1000,
+            2
+        ),
+        'documents_count' => $documentsEnrich->count(),
+    ]);
+
+} else {
+
+    /*
+     * Aucun enrichissement demandé :
+     * on retourne uniquement les données de base.
+     */
+    $documentsEnrich = $baseDocuments->values();
 }
 
-$individualEnrichmentStart = microtime(true);
 
-    $documentsEnrich = $documents->map(function ($doc) use (
-        $documentTypes,
-        $shouldEnrich,
-        $shouldEnrichBatch,
-        &$enrichmentStats
-    ) {
-        $type = $doc->document_type;
+/*
+|--------------------------------------------------------------------------
+| 12. Résultat
+|--------------------------------------------------------------------------
+*/
 
-        $handlerClass = $type->enrichment_handler_class;
+return $documentsEnrich;
 
-        /*
-         * Données communes à tous les documents.
-         */
-        $base = [
-            'id' => $doc->id,
-            'code' => $doc->code,
-            'amount' => $doc->dynamic_amount,
-            'title' => $doc->title,
-            'date_due' => $doc->date_due,
-            'document_type_name' => $doc->document_type->name,
-            'document_type_slug' => $doc->document_type->slug,
-            'document_type_id' => $doc->document_type_id,
-            'type' => $doc->document_type->name,
-            'status' => $doc->status,
-            'created_at' => $doc->created_at,
-            'created_by' => $doc->created_by,
-        ];
-
-        /*
-         * Préserver le comportement existant lorsque
-         * l'enrichissement est désactivé.
-         */
-        if (!$shouldEnrich && !$shouldEnrichBatch) {
-            return $base;
-        }
-
-        if (!$handlerClass) {
-            throw new Exception(
-                "Aucun enricher pour $type",
-                1
-            );
-
-        }
-
-       
-        
-        $enrichedDoc = $this->documentEnrichmentManager->enrich(
-            $doc,
-            $base
-        );
-
-       
-        return $enrichedDoc;
-    });
-
-    $logPerf('11_INDIVIDUAL_ENRICHMENT', [
-    'duration_ms' => round(
-        (microtime(true) - $individualEnrichmentStart) * 1000,
-        2
-    ),
-    'documents_count' => $documentsEnrich->count(),
-]);
-
-
-  
-
-    return $documentsEnrich;
 }
 
 
