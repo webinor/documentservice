@@ -33,6 +33,7 @@ use App\Services\ResponsibilityService;
 use App\Services\SignerVisibilityPolicyFactory;
 use App\Services\UserServiceClient;
 use App\Services\Workflow\WorkflowParticipantService;
+use App\Services\WorkflowRecipientDataService;
 use App\Support\DocumentContext;
 use Barryvdh\DomPDF\Facade\Pdf; // package barryvdh/laravel-dompdf
 use Carbon\Carbon;
@@ -688,6 +689,8 @@ public function download_document(
         // Retourner le PDF en téléchargement {{ $document['reference'] }}
         return $pdf->download($fileName);
     }
+
+
 
     public function download($id)
     {
@@ -2554,6 +2557,44 @@ private function getFilteredDocuments(Request $request)
 }
 
 
+/**
+ * Retourne les données minimales nécessaires
+ * à la résolution des destinataires du workflow.
+ *
+ * POST /documents/workflow-recipient-data
+ */
+public function getWorkflowRecipientData(
+    Request $request,
+    WorkflowRecipientDataService $service
+) {
+    $validated = $request->validate([
+        'document_uuids' => 'required|array|min:1|max:200',
+        'document_uuids.*' => 'required|string|distinct',
+    ]);
+
+    try {
+        $result = $service->extract($validated['document_uuids']);
+
+        return response()->json([
+            'success' => true,
+            'data' => $result['documents'],
+            'missing_uuids' => $result['missing_uuids'],
+        ]);
+    } catch (\Throwable $exception) {
+        Log::error(
+            'Workflow recipient data extraction failed.',
+            [
+                'exception' => $exception->getMessage(),
+                'document_uuids' => $validated['document_uuids'],
+            ]
+        );
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Impossible de récupérer les données nécessaires à la résolution du workflow.',
+        ], 500);
+    }
+}
     
 
  
@@ -3493,4 +3534,7 @@ if (!$canDelete) {
         ], 500);
     }
 }
+
+
+
 }

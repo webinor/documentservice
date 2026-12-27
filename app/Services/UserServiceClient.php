@@ -72,6 +72,8 @@ class UserServiceClient
 }
 
 
+
+
 /**
  * Récupère plusieurs employés en une seule requête
  * à partir de leurs identifiants.
@@ -132,6 +134,97 @@ public function getEmployeesByIds(array $employeeIds): array
     }
 
     return $employees;
+}
+
+/**
+ * Récupère plusieurs utilisateurs en une seule requête.
+ *
+ * Endpoint UserService : POST /batch
+ *
+ * @param array $userIds
+ * @return array
+ */
+public function getUsersByIds(array $userIds): array
+{
+    $userIds = array_values(
+        array_unique(
+            array_filter(
+                array_map('intval', $userIds)
+            )
+        )
+    );
+
+    if (empty($userIds)) {
+        return [];
+    }
+
+    $response = $this->client()->post('/batch', [
+        'user_ids' => $userIds,
+    ]);
+
+    if ($response->failed()) {
+        Log::error(
+            'Impossible de récupérer les utilisateurs depuis le UserService.',
+            [
+                'user_ids' => $userIds,
+                'status' => $response->status(),
+                'response' => $response->body(),
+            ]
+        );
+
+        throw new Exception(
+            'UserService unavailable while retrieving users: '
+            . $response->body()
+        );
+    }
+
+    $users = $response->json('users')
+        ?? $response->json('data')
+        ?? [];
+
+    if (!is_array($users)) {
+        throw new \UnexpectedValueException(
+            'Invalid response from UserService: expected users array.'
+        );
+    }
+
+    
+
+    return $users;
+
+    return array_values(array_map(function ($user) {
+    $roles = isset($user['roles']) && is_array($user['roles'])
+        ? $user['roles']
+        : [];
+
+    $roleIds = isset($user['role_ids']) && is_array($user['role_ids'])
+        ? $user['role_ids']
+        : [];
+
+    if (empty($roleIds) && !empty($roles)) {
+        $roleIds = array_column($roles, 'id');
+    }
+
+    return [
+        'id' => isset($user['id']) ? (int) $user['id'] : null,
+
+        'employee_id' => isset($user['employee_id'])
+            ? (int) $user['employee_id']
+            : null,
+
+        'role_ids' => array_values(array_unique(array_map(
+            'intval',
+            $roleIds
+        ))),
+
+        'roles' => array_map(function ($role) {
+            return [
+                'id' => isset($role['id']) ? (int) $role['id'] : null,
+                'name' => $role['name'] ?? null,
+            ];
+        }, $roles),
+    ];
+}, $users));
 }
 
 /**

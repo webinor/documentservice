@@ -738,6 +738,11 @@ Route::post(
 );
 
 
+Route::post(
+    'workflow-recipient-data',
+    [DocumentController::class, 'getWorkflowRecipientData']
+);
+
  /*
 |--------------------------------------------------------------------------
 | Pièces jointes des devis fournisseurs
