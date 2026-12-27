@@ -10,14 +10,10 @@ use Illuminate\Support\Collection;
 class DocumentTypeEnricherManager
 {
     /**
-     * Enrichit plusieurs documents.
-     *
-     * @param Collection $documents
-     * @return Collection
+     * Enrichissement classique des documents.
      */
-    public function enrich(
-        Collection $documents
-    ): Collection {
+    public function enrich(Collection $documents): Collection
+    {
         return $documents
             ->map(function (Document $document) {
                 return $this->enrichDocument($document);
@@ -26,150 +22,160 @@ class DocumentTypeEnricherManager
     }
 
     /**
-     * Enrichit un document.
+     * Prépare uniquement les données nécessaires
+     * au contrôle de visibilité Workflow.
      *
-     * @param Document $document
-     * @return array
+     * Aucun enrichissement métier n'est exécuté.
      */
-    public function enrichDocument(
-        Document $document
-    ): array {
-        $documentType =
-            $document->document_type;
+    public function enrichForVisibility(
+        Collection $documents
+    ): Collection {
+        $userClient = app(UserServiceClient::class);
 
-        $data = [
-            "id" =>
-                $document->id,
+        return $documents->map(function (Document $document) use ($userClient) {
 
-            "created_by" =>
-                $document->created_by,
+            $documentType = $document->document_type;
 
-            "actor_type" =>
+            $actor = $userClient->resolveActor(
                 $document->actor_type,
+                (int) $document->actor_id
+            );
 
-            "actor_id" =>
-                $document->actor_id,
+            
 
-            "document_type" =>
-                $documentType,
+            $base =  [
+                'id' => (int) $document->id,
 
-            "document_type_id" =>
-                $document->document_type_id,
+                'created_by' => $document->created_by,
 
-            "document_type_relation_name" =>
-                $documentType
+                'actor_type' => $document->actor_type,
+
+                'actor_id' => $document->actor_id,
+
+                'document_type_id' => $document->document_type_id,
+
+                'document_type' => $documentType ? [
+                    'id' => $documentType->id,
+                    'code' => $documentType->code,
+                    'relation_name' => $documentType->relation_name,
+                ] : null,
+
+                'document_type_relation_name' => $documentType
                     ? $documentType->relation_name
                     : null,
 
-            "document_type_version" =>
-                $this->resolveVersion(
-                    $document,
-                    $documentType
-                ),
+                'child_type' => $document->child_type,
+
+                'actor_details' => $actor ? [
+                    'assignment_place' => data_get(
+                        $actor,
+                        'assignment_place'
+                    ),
+                ] : null,
+            ];
+
+            $handlerClass = $this->resolveEnricherHandler(
+            $documentType->slug
+        );
+
+        if (!$handlerClass) {
+            return $base;
+        }
+
+        return app($handlerClass)->enrich(
+            $document,
+            $base
+        );
+
+        })->values();
+    }
+
+    /**
+     * Enrichit un document.
+     */
+    public function enrichDocument(Document $document): array
+    {
+        $documentType = $document->document_type;
+
+        $data = [
+            'id' => $document->id,
+            'created_by' => $document->created_by,
+            'actor_type' => $document->actor_type,
+            'actor_id' => $document->actor_id,
+            'document_type' => $documentType,
+            'document_type_id' => $document->document_type_id,
+
+            'document_type_relation_name' => $documentType
+                ? $documentType->relation_name
+                : null,
+
+            'document_type_version' => $this->resolveVersion(
+                $document,
+                $documentType
+            ),
         ];
 
-        return $this->applyEnricher(
-            $document,
-            $data
-        );
+        return $this->applyEnricher($document, $data);
     }
 
     /**
      * Applique l'enrichisseur correspondant
      * au type de document.
-     *
-     * @param Document $document
-     * @param array $data
-     * @return array
      */
     protected function applyEnricher(
         Document $document,
         array $data
     ): array {
 
+        $userClient = app(UserServiceClient::class);
 
-    $userClient = new UserServiceClient();
+        $data['actor_details'] = $userClient->resolveActor(
+            $document->actor_type,
+            (int) $document->actor_id
+        );
 
-       $data['actor_details'] =
-            $userClient->resolveActor(
-                $document->actor_type,
-                $document->actor_id
-            );
-
-
-        $documentType =
-            $document->document_type;
+        $documentType = $document->document_type;
 
         if (!$documentType) {
             return $data;
         }
 
-        $handlerClass =
-            $this->resolveEnricherHandler(
-                $documentType->slug
-            );
+        $handlerClass = $this->resolveEnricherHandler(
+            $documentType->slug
+        );
 
         if (!$handlerClass) {
-           
-        // throw new \Exception("Enricher $documentType->slug introuvable", 1);
-            
             return $data;
         }
 
-        $handler =
-            app($handlerClass);
-
-        return $handler->enrich(
+        return app($handlerClass)->enrich(
             $document,
             $data
         );
     }
 
     /**
-     * Détermine l'enrichisseur à utiliser
-     * en fonction du nom du type de document.
-     *
-     * @param string|null $documentTypeSlug
-     * @return string|null
+     * Détermine l'enrichisseur métier.
      */
     protected function resolveEnricherHandler(
         ?string $documentTypeSlug
     ): ?string {
         switch ($documentTypeSlug) {
-            case "papier-taxi":
-
+            case 'papier-taxi':
+            case 'note-de-frais':
+            case 'demande-d-absence':
                 return null;
 
-                // return \App\Services\TaxiPaper\TaxiPaperDocumentEnrichmentHandler::class;
-
-            case "note-de-frais":
-
-                return null;
-
-                // return \App\Services\FeeNote\FeeNoteDocumentEnrichmentHandler::class;
-
-            case "fiche-a-regulariser":
-
+            case 'fiche-a-regulariser':
                 return RegularizationDocumentTypeEnrichmentHandler::class;
 
-            case "demande-d-absence":
-
-                return null;
-
-                // return \App\Services\Absence\AbsenceDocumentEnrichmentHandler::class;
-
             default:
-
                 return null;
         }
     }
 
     /**
      * Résout la version du type de document.
-     *
-     * @param Document $document
-     * @param mixed $documentType
-     * @return int
      */
     protected function resolveVersion(
         Document $document,

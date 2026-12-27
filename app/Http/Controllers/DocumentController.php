@@ -115,47 +115,30 @@ class DocumentController extends Controller
     }
 
     public function typesByIds(Request $request)
-    {
-        $ids = $request->input("ids", []);
+{
+    $ids = $request->input('ids', []);
 
-        $documents = Document::whereIn("id", $ids)
-            ->with("document_type")
-            // ->select('id', 'document_type_id')
-            ->get();
+    $forVisibility = filter_var(
+        $request->input('forVisibility', false),
+        FILTER_VALIDATE_BOOLEAN
+    );
 
-         $result =
-        $this->documentTypeEnricherManager
+    $documents = Document::whereIn('id', $ids)
+        ->with('document_type')
+        ->get();
+
+    if ($forVisibility) {
+        $result = $this->documentTypeEnricherManager
+            ->enrichForVisibility($documents);
+    } else {
+        $result = $this->documentTypeEnricherManager
             ->enrich($documents);
+    }
 
     return response()->json([
-        "data" => $result,
+        'data' => $result,
     ]);
-    
-
-        $result = $documents
-            ->map(function ($doc) {
-                return [
-                    "id" => $doc->id,
-                    "created_by" => $doc->created_by,
-                    "actor_type" => $doc->actor_type,
-                    "actor_id" => $doc->actor_id,
-                    "document_type" => $doc->document_type,
-                    "document_type_id" => $doc->document_type_id,
-                    "document_type_relation_name" => $doc->document_type->relation_name,
-                    "document_type_version" => 1
-                    // "type" => $doc->document_type->slug ?? null,
-                ];
-            })
-            ->values();
-
-        // $result = $documents->mapWithKeys(function ($doc) {
-        //     return ["id" => $doc->document_type_id , "type" => $doc->document_type->slug ];
-        // });
-
-        return response()->json([
-            "data" => $result,
-        ]);
-    }
+}
 
     public function notifyBeneficiary(Request $request)
     {
@@ -2110,7 +2093,7 @@ private function getFilteredDocuments(Request $request)
     );
 
     $shouldEnrichBatch = filter_var(
-        $request->input('shouldEnrichBatch', true),
+        $request->input('shouldEnrichBatch', false),
         FILTER_VALIDATE_BOOLEAN
     );
 

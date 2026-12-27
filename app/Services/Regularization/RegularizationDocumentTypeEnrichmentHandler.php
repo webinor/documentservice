@@ -24,11 +24,16 @@ class RegularizationDocumentTypeEnrichmentHandler
         |--------------------------------------------------------------------------
         */
 
-        $base['actor_details'] =
+        if (!array_key_exists("actor_details", $base)) {
+           
+         $base['actor_details'] =
             $userClient->resolveActor(
                 $document->actor_type,
                 $document->actor_id
             );
+        
+        }
+       
 
 
         /*
