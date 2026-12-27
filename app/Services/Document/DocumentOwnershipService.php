@@ -15,7 +15,7 @@ class DocumentOwnershipService
      * Bénéficiaire : documents.actor_type = EMPLOYEE
      *                et documents.actor_id = employeeId
      */
-    public function getOwnedOrBeneficiaryDocumen(
+    public function getOwnedOrBeneficiaryDocuments(
         int $userId,
         ?int $employeeId = null
     ): Collection {
