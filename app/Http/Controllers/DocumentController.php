@@ -2466,8 +2466,18 @@ private function getFilteredDocuments(Request $request)
     |--------------------------------------------------------------------------
     */
 
+    $sqlStart = microtime(true);
 
-    $documents = $query->orderByDesc('id')->get();
+$documents = $query->orderByDesc('id')->get();
+
+$logPerf('09_EXECUTE_QUERY_AND_LOAD_RELATIONS', [
+    'duration_ms' => round(
+        (microtime(true) - $sqlStart) * 1000,
+        2
+    ),
+    'documents_count' => $documents->count(),
+]);
+
 
             // throw new \Exception(json_encode($documents));
 
@@ -2481,18 +2491,35 @@ private function getFilteredDocuments(Request $request)
     */
 
     
-    if ($shouldEnrichBatch) {
+    /*
+|--------------------------------------------------------------------------
+| 10. Enrichissement batch
+|--------------------------------------------------------------------------
+*/
 
-    // throw new Exception($shouldEnrichBatch, 1);
-    
-         
-         $enrichedDocs = $this->documentEnrichmentManager->enrichBatch($documents);
+$enrichedDocs = null;
 
-    // throw new Exception(json_encode($enrichedDocs), 1);
+if ($shouldEnrichBatch) {
 
-    
-    }
-    
+    $batchStart = microtime(true);
+
+    $enrichedDocs = $this->documentEnrichmentManager
+        ->enrichBatch($documents);
+
+    $logPerf('10_ENRICH_BATCH', [
+        'duration_ms' => round(
+            (microtime(true) - $batchStart) * 1000,
+            2
+        ),
+        'documents_count' => $documents->count(),
+        'result_type' => get_debug_type($enrichedDocs),
+        'result_count' => is_countable($enrichedDocs)
+            ? count($enrichedDocs)
+            : null,
+    ]);
+}
+
+$individualEnrichmentStart = microtime(true);
 
     $documentsEnrich = $documents->map(function ($doc) use (
         $documentTypes,
@@ -2549,6 +2576,13 @@ private function getFilteredDocuments(Request $request)
         return $enrichedDoc;
     });
 
+    $logPerf('11_INDIVIDUAL_ENRICHMENT', [
+    'duration_ms' => round(
+        (microtime(true) - $individualEnrichmentStart) * 1000,
+        2
+    ),
+    'documents_count' => $documentsEnrich->count(),
+]);
 
 
   
