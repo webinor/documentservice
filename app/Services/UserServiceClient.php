@@ -632,6 +632,164 @@ public function getDocumentsTransactions(
 
         return $response->json('user') ?? $response->json('employee');
     }
+
+    public function resolveActorsBatch(array $actors): array
+{
+    if (empty($actors)) {
+        return [];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | 1. Normaliser et dédupliquer les acteurs
+    |--------------------------------------------------------------------------
+    */
+
+    $actors = collect($actors)
+        ->map(function ($actor) {
+            return [
+                'type' => strtoupper(trim((string) ($actor['type'] ?? ''))),
+                'id' => (int) ($actor['id'] ?? 0),
+            ];
+        })
+        ->filter(function ($actor) {
+            return in_array($actor['type'], ['EMPLOYEE', 'USER'], true)
+                && $actor['id'] > 0;
+        })
+        ->unique(function ($actor) {
+            return $actor['type'] . ':' . $actor['id'];
+        })
+        ->values();
+
+    if ($actors->isEmpty()) {
+        return [];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | 2. Séparer les acteurs présents dans le cache
+    |--------------------------------------------------------------------------
+    */
+
+    $result = [];
+    $missingActors = [];
+
+    foreach ($actors as $actor) {
+        $key = $actor['type'] . ':' . $actor['id'];
+
+        if (array_key_exists($key, self::$actorCache)) {
+            $result[$key] = self::$actorCache[$key];
+        } else {
+            $missingActors[] = $actor;
+        }
+    }
+
+    if (empty($missingActors)) {
+        return $result;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | 3. Résolution groupée
+    |--------------------------------------------------------------------------
+    */
+
+    $startedAt = microtime(true);
+    $batchSucceeded = false;
+
+    try {
+        $response = $this->client()->post('/actors/batch', [
+            'actors' => $missingActors,
+        ]);
+
+        if (!$response->successful()) {
+            Log::warning(
+                'UserServiceClient: échec résolution groupée des acteurs.',
+                [
+                    'http_status' => $response->status(),
+                    'actors_count' => count($missingActors),
+                    'duration_ms' => round(
+                        (microtime(true) - $startedAt) * 1000,
+                        2
+                    ),
+                ]
+            );
+        } else {
+            $actorsData = $response->json('data', []);
+
+            if (!is_array($actorsData)) {
+                throw new \UnexpectedValueException(
+                    'Invalid response from UserService: expected actors data array.'
+                );
+            }
+
+            foreach ($missingActors as $actor) {
+                $key = $actor['type'] . ':' . $actor['id'];
+
+                $actorData = $actorsData[$key] ?? null;
+
+                self::$actorCache[$key] = $actorData;
+                $result[$key] = $actorData;
+            }
+
+            $batchSucceeded = true;
+
+            Log::debug(
+                'UserServiceClient: résolution groupée des acteurs terminée.',
+                [
+                    'requested_count' => count($missingActors),
+                    'resolved_count' => count(array_filter(
+                        $actorsData,
+                        function ($actor) {
+                            return $actor !== null;
+                        }
+                    )),
+                    'duration_ms' => round(
+                        (microtime(true) - $startedAt) * 1000,
+                        2
+                    ),
+                    'http_status' => $response->status(),
+                ]
+            );
+        }
+    } catch (\Throwable $e) {
+        Log::error(
+            'UserServiceClient: exception résolution groupée des acteurs.',
+            [
+                'actors_count' => count($missingActors),
+                'duration_ms' => round(
+                    (microtime(true) - $startedAt) * 1000,
+                    2
+                ),
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+            ]
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | 4. Fallback individuel en cas d'échec du batch
+    |--------------------------------------------------------------------------
+    |
+    | On conserve le comportement historique si le nouvel endpoint
+    | est indisponible. Ce fallback ne s'exécute pas lorsque le batch
+    | fonctionne normalement.
+    */
+
+    if (!$batchSucceeded) {
+        foreach ($missingActors as $actor) {
+            $key = $actor['type'] . ':' . $actor['id'];
+
+            $result[$key] = $this->resolveActor(
+                $actor['type'],
+                $actor['id']
+            );
+        }
+    }
+
+    return $result;
+}
 /**
  * Résout un acteur avec cache mémoire.
  *
@@ -659,7 +817,7 @@ public function resolveActor(
        Log::debug('UserServiceClient: cache hit', [
         'actor_type' => $type,
     ]);
-    
+
         return self::$actorCache[$cacheKey];
     }
 

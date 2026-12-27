@@ -30,16 +30,63 @@ class DocumentTypeEnricherManager
     public function enrichForVisibility(
         Collection $documents
     ): Collection {
-        $userClient = app(UserServiceClient::class);
+        
+    
+    if ($documents->isEmpty()) {
+        return collect();
+    }
 
-        return $documents->map(function (Document $document) use ($userClient) {
+
+
+
+    $userClient = app(UserServiceClient::class);
+
+    /*
+    |--------------------------------------------------------------------------
+    | 1. Préparer les acteurs uniques
+    |--------------------------------------------------------------------------
+    */
+
+    $actors = $documents
+        ->map(function (Document $document) {
+            return [
+                'type' => strtoupper(trim((string) $document->actor_type)),
+                'id' => (int) $document->actor_id,
+            ];
+        })
+        ->filter(function ($actor) {
+            return in_array($actor['type'], ['EMPLOYEE', 'USER'], true)
+                && $actor['id'] > 0;
+        })
+        ->unique(function ($actor) {
+            return $actor['type'] . ':' . $actor['id'];
+        })
+        ->values()
+        ->all();
+
+    /*
+    |--------------------------------------------------------------------------
+    | 2. Résoudre tous les acteurs en un seul appel
+    |--------------------------------------------------------------------------
+    */
+
+    $actorsByKey = $userClient->resolveActorsBatch($actors);
+
+
+        return $documents->map(function (Document $document) use ($actorsByKey) {
 
             $documentType = $document->document_type;
 
-            $actor = $userClient->resolveActor(
-                $document->actor_type,
-                (int) $document->actor_id
-            );
+            // $actor = $userClient->resolveActor(
+            //     $document->actor_type,
+            //     (int) $document->actor_id
+            // );
+
+                $actorKey = strtoupper(trim((string) $document->actor_type))
+            . ':'
+            . (int) $document->actor_id;
+
+        $actor = $actorsByKey[$actorKey] ?? null;
 
             
 

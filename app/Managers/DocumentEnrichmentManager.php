@@ -187,7 +187,200 @@ class DocumentEnrichmentManager
  *
  * @return Collection
  */
-public function enrichBatch(
+
+    public function enrichBatch(
+    Collection $documents,
+    Collection $baseDocuments = null
+): Collection {
+    if ($documents->isEmpty()) {
+        return collect();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | 1. Indexer les données de base par document_id
+    |--------------------------------------------------------------------------
+    */
+
+    if ($baseDocuments === null) {
+        $baseDocuments = $documents->mapWithKeys(
+            function (Document $document) {
+                return [
+                    (int) $document->id => $this->getBase($document),
+                ];
+            }
+        );
+    } else {
+        $baseDocuments = $baseDocuments->mapWithKeys(
+            function ($base, $index) use ($documents) {
+                if (is_array($base) && isset($base['id'])) {
+                    return [
+                        (int) $base['id'] => $base,
+                    ];
+                }
+
+                $document = $documents->get($index);
+
+                if (!$document) {
+                    return [];
+                }
+
+                return [
+                    (int) $document->id => $base,
+                ];
+            }
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | 2. Préparer les acteurs uniques
+    |--------------------------------------------------------------------------
+    */
+
+    $actors = $documents
+        ->map(function (Document $document) {
+            return [
+                'type' => strtoupper(trim((string) $document->actor_type)),
+                'id' => (int) $document->actor_id,
+            ];
+        })
+        ->filter(function ($actor) {
+            return in_array($actor['type'], ['EMPLOYEE', 'USER'], true)
+                && $actor['id'] > 0;
+        })
+        ->unique(function ($actor) {
+            return $actor['type'] . ':' . $actor['id'];
+        })
+        ->values()
+        ->all();
+
+    /*
+    |--------------------------------------------------------------------------
+    | 3. Résoudre les acteurs en une seule requête
+    |--------------------------------------------------------------------------
+    */
+
+    $actorsByKey = $this->user_service_client
+        ->resolveActorsBatch($actors);
+
+    /*
+    |--------------------------------------------------------------------------
+    | 4. Charger les relations métier en groupe
+    |--------------------------------------------------------------------------
+    */
+
+    $this->loadBatchRelations($documents);
+
+    /*
+    |--------------------------------------------------------------------------
+    | 5. Charger les transactions en groupe
+    |--------------------------------------------------------------------------
+    */
+
+    $transactionsByDocument = $this->loadBatchTransactions(
+        $documents
+    );
+
+    /*
+    |--------------------------------------------------------------------------
+    | 6. Charger les numéros de pièce en groupe
+    |--------------------------------------------------------------------------
+    */
+
+    $attachmentsByDocument = $this->loadBatchAttachmentNumbers(
+        $documents
+    );
+
+    /*
+    |--------------------------------------------------------------------------
+    | 7. Enrichissement final
+    |--------------------------------------------------------------------------
+    */
+
+    return $documents
+        ->values()
+        ->map(function (Document $document) use (
+            $baseDocuments,
+            $transactionsByDocument,
+            $attachmentsByDocument,
+            $actorsByKey
+        ) {
+            $documentId = (int) $document->id;
+
+            $base = $baseDocuments->get($documentId);
+
+            if (!is_array($base)) {
+                $base = $this->getBase($document);
+            }
+
+            /*
+             * Acteur du document.
+             */
+            $actorKey = strtoupper(trim((string) $document->actor_type))
+                . ':'
+                . (int) $document->actor_id;
+
+            $actorDetails = $actorsByKey[$actorKey] ?? null;
+
+            $base['actor_details'] = $actorDetails;
+
+            /*
+             * On conserve également les données sur le modèle
+             * pour les handlers qui utilisent directement le document.
+             */
+            $document->actor_details = $actorDetails;
+
+            /*
+             * Transactions.
+             */
+            $document->transactions =
+                $transactionsByDocument[$documentId] ?? [];
+
+            /*
+             * Numéro de pièce.
+             */
+            $document->numero_piece =
+                $attachmentsByDocument[$documentId] ?? null;
+
+            /*
+             * Relation métier.
+             */
+            $documentType = $document->document_type;
+
+            $relationName = optional($documentType)->relation_name;
+
+            if ($relationName) {
+                $relationData = $document->{$relationName} ?? null;
+
+                $base[$relationName] = $relationData
+                    ? $relationData->toArray()
+                    : null;
+            }
+
+            /*
+             * Handler spécifique.
+             */
+            $handlerClass = optional($documentType)
+                ->enrichment_handler_class;
+
+            if (!$handlerClass) {
+                throw new \Exception(
+                    "Aucun handler d'enrichissement configuré " .
+                    "pour le type de document '" .
+                    optional($documentType)->name .
+                    "'"
+                );
+            }
+
+            return app($handlerClass)->enrich(
+                $document,
+                $base
+            );
+        });
+}
+
+public function StableenrichBatch(
     Collection $documents,
     Collection $baseDocuments = null
 ): Collection {
