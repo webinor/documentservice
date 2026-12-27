@@ -2599,7 +2599,12 @@ if ($shouldEnrichBatch) {
         'enriched_count' => $documentsEnrich->count(),
     ]);
 
-} elseif ($shouldEnrich) {
+    return $documentsEnrich;
+
+} 
+
+
+if ($shouldEnrich) {
 
     /*
      * Mode individuel conservé pour les autres usages
