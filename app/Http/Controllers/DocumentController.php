@@ -2095,7 +2095,7 @@ private function getFilteredDocuments(Request $request)
     //     FILTER_VALIDATE_BOOLEAN
     // );
 
-    $shouldEnrichBatch =  false;
+    $shouldEnrichBatch =  true;
     
     // filter_var(
     //     $request->input('shouldEnrichBatch', false),
@@ -2587,9 +2587,8 @@ if ($shouldEnrichBatch) {
         'enriched_count' => $documentsEnrich->count(),
     ]);
 
-            // throw new \Exception(json_encode($userId));
 
-    return $documentsEnrich;
+    // return $documentsEnrich;
 
 } 
 
