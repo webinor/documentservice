@@ -632,15 +632,8 @@ public function getDocumentsTransactions(
 
         return $response->json('user') ?? $response->json('employee');
     }
-
 /**
  * Résout un acteur avec cache mémoire.
- *
- * Le cache est partagé pendant toute la durée
- * de la requête PHP.
- *
- * Ainsi, si 50 documents utilisent le même
- * acteur, UserService n'est appelé qu'une seule fois.
  *
  * @param string $type
  * @param int $id
@@ -651,35 +644,17 @@ public function resolveActor(
     string $type,
     int $id
 ): ?array {
-    $cacheKey =
-        strtoupper($type) . ':' . $id;
+    $type = strtoupper(trim($type));
+
+    $cacheKey = $type . ':' . $id;
 
     /*
     |--------------------------------------------------------------------------
-    | Réutilisation du cache
+    | Cache mémoire
     |--------------------------------------------------------------------------
-    |
-    | Si l'acteur existe déjà dans le cache, aucune requête
-    | HTTP vers le UserService n'est effectuée.
-    |
-    | On écrit un log afin de pouvoir vérifier concrètement
-    | pendant l'export que le cache est bien réutilisé.
-    |
     */
 
-    if (array_key_exists(
-        $cacheKey,
-        self::$actorCache
-    )) {
-        Log::debug(
-            'UserServiceClient: acteur réutilisé depuis le cache.',
-            [
-                'cache_key' => $cacheKey,
-                'actor_type' => strtoupper($type),
-                'actor_id' => $id,
-            ]
-        );
-
+    if (array_key_exists($cacheKey, self::$actorCache)) {
         return self::$actorCache[$cacheKey];
     }
 
@@ -689,18 +664,15 @@ public function resolveActor(
     |--------------------------------------------------------------------------
     */
 
-    $baseUrl =
-        config("services.user_service.base_url");
+    $baseUrl = config('services.user_service.base_url');
 
     switch ($type) {
         case 'EMPLOYEE':
-            $url =
-                $baseUrl . "/employee/" . $id;
+            $url = $baseUrl . '/employee/' . $id;
             break;
 
         case 'USER':
-            $url =
-                $baseUrl . "/" . $id;
+            $url = $baseUrl . '/' . $id;
             break;
 
         default:
@@ -711,48 +683,72 @@ public function resolveActor(
 
     /*
     |--------------------------------------------------------------------------
-    | Appel UserService
+    | Appel HTTP
     |--------------------------------------------------------------------------
     */
 
-    $response =
-        Http::withToken(request()->bearerToken())
+    $startedAt = microtime(true);
+
+    try {
+        $response = Http::withToken(request()->bearerToken())
             ->acceptJson()
             ->get($url);
 
-    if (!$response->successful()) {
+        $duration = round(
+            (microtime(true) - $startedAt) * 1000,
+            2
+        );
+
+        if (!$response->successful()) {
+            self::$actorCache[$cacheKey] = null;
+
+            Log::warning(
+                'UserServiceClient: échec résolution acteur.',
+                [
+                    'actor_type' => $type,
+                    'duration_ms' => $duration,
+                    'http_status' => $response->status(),
+                ]
+            );
+
+            return null;
+        }
+
+        $actor = $response->json('user')
+            ?? $response->json('employee');
+
+        self::$actorCache[$cacheKey] = $actor;
+
+        Log::debug(
+            'UserServiceClient: acteur chargé.',
+            [
+                'actor_type' => $type,
+                'duration_ms' => $duration,
+                'http_status' => $response->status(),
+            ]
+        );
+
+        return $actor;
+
+    } catch (\Throwable $exception) {
+
+        $duration = round(
+            (microtime(true) - $startedAt) * 1000,
+            2
+        );
+
         self::$actorCache[$cacheKey] = null;
+
+        Log::error(
+            'UserServiceClient: exception résolution acteur.',
+            [
+                'actor_type' => $type,
+                'duration_ms' => $duration,
+                'exception' => get_class($exception),
+            ]
+        );
 
         return null;
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Préparation de l'acteur
-    |--------------------------------------------------------------------------
-    */
-
-    $actor =
-        $response->json('user')
-        ?? $response->json('employee');
-
-    /*
-    |--------------------------------------------------------------------------
-    | Mise en cache
-    |--------------------------------------------------------------------------
-    */
-
-    self::$actorCache[$cacheKey] = $actor;
-
-    Log::debug(
-        'UserServiceClient: acteur chargé depuis le UserService et mis en cache.',
-        [
-            'cache_key' => $cacheKey,
-            'actor_type' => strtoupper($type),
-            'actor_id' => $id,
-        ]
-    );
-
-    return $actor;
 }
 }

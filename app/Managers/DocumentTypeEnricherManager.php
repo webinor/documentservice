@@ -64,7 +64,6 @@ class DocumentTypeEnricherManager
                     ? $documentType->relation_name
                     : null,
 
-                'child_type' => $document->child_type,
 
                 'actor_details' => $actor ? [
                     'assignment_place' => data_get(
@@ -74,9 +73,9 @@ class DocumentTypeEnricherManager
                 ] : null,
             ];
 
-            $handlerClass = $this->resolveEnricherHandler(
-            $documentType->slug
-        );
+           $handlerClass = $documentType
+    ? $this->resolveEnricherHandler($documentType->slug)
+    : null;
 
         if (!$handlerClass) {
             return $base;
