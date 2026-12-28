@@ -1883,40 +1883,13 @@ if ($request->hasFile('attachments')) {
         }
     }
 
-    private function processWorkflow(
-        DocumentType $documentType,
-        array $validated,
-        Document $document,
-        array $user_connected,
-        $request
-    ) {
-        // Choix du traitement workflow selon le mode de réception
-        if ($documentType->reception_mode === "AUTO_BY_ROLE") {
-            $workflowInstance = 
-            $this->processAutoByRoleWorkflow(
-                $validated,
-                $document,
-                $user_connected,
-                $request
-            );
-        } else {
-            $workflowInstance = $this->processManualWorkflow(
-                $validated,
-                $document,
-                $user_connected,
-                $request
-            );
-        }
-
-        return $workflowInstance;
-    }
 
     private function handleUploadedFile(
-    $request,
+    Request $request,
     Document $document,
     array $user_connected,
     $input,
-    $attachment_slug
+    string $attachment_slug
 ) {
     $file = $request->file($input);
 
@@ -2018,24 +1991,10 @@ if ($request->hasFile('attachments')) {
         $newAttachment->file()->save($newFile);
     }
 
-    private function processAutoByRoleWorkflow(
-        array $validated,
-        Document $document,
-        array $user_connected,
-        $request
-    ) {
-    }
+   
 
-    private function processManualWorkflow(
-        array $validated,
-        Document $document,
-        array $user_connected,
-        $request
-    ) {
-        // Ici tu peux traiter les workflows manuels ou toute logique spécifique
-        // Par exemple, créer une instance vide ou notifier des utilisateurs sans lancer d’instance automatique
-        return null; // pas de workflow automatique
-    }
+    
+
     private function getDocumentTypeCodeById(int $id): ?string
     {
         return explode(
