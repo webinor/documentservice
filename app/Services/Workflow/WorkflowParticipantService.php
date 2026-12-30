@@ -7,18 +7,19 @@ use Illuminate\Support\Facades\Http;
 
 class WorkflowParticipantService
 {
-    public function getParticipants($document, string $token): array
+    public function getParticipants(array $document, string $token): array
     {
 
             // throw new Exception(json_encode($document['document_type']));
 
         $response = Http::withToken($token)
             ->acceptJson()
-            ->get(
+            ->post(
                 config('services.workflow_service.base_url') .
                 "/documents/{$document['id']}/participants",
                 [
                     'document_type' => $document['document_type']['slug'],
+                    'context' => $document,
                 ]
             );
 

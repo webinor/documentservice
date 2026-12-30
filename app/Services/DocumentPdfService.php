@@ -108,6 +108,9 @@ class DocumentPdfService
                 $document['context'] = $context;
             }
 
+        // throw new Exception(json_encode(($participants)), 1);
+        
+
         $visibleParticipants =
             collect($participants)
                 ->filter(

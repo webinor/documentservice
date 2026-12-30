@@ -6,6 +6,7 @@ namespace App\Services\Regularization;
 
 use App\Contracts\SignerVisibilityPolicy;
 use App\Services\FinancialDocumentSignerVisibilityPolicy;
+use Exception;
 
 class RegulatizationSignerVisibilityPolicy implements SignerVisibilityPolicy// extends FinancialDocumentSignerVisibilityPolicy
 {
@@ -26,10 +27,6 @@ class RegulatizationSignerVisibilityPolicy implements SignerVisibilityPolicy// e
     {
 
     
-
-  
-
-
         /**
          * Un participant non approuvé ne doit jamais être proposé
          * comme signataire.
@@ -39,6 +36,12 @@ class RegulatizationSignerVisibilityPolicy implements SignerVisibilityPolicy// e
         }
 
 
+         if (($participant['dynamic_rule'] ?? null) == "OPERATIONS_DIRECTOR") {
+            return true;
+        }
+
+
+        // throw new Exception(json_encode(($participant)), 1);
 
         
         
