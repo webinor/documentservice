@@ -2614,7 +2614,7 @@ public function getWorkflowRecipientData(
     WorkflowRecipientDataService $service
 ) {
     $validated = $request->validate([
-        'document_uuids' => 'required|array|min:1|max:500',
+        'document_uuids' => 'required|array|min:1|max:5000',
         'document_uuids.*' => 'required|string|distinct',
     ]);
 
