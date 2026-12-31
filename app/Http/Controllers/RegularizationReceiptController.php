@@ -265,14 +265,14 @@ if ($allAlreadyReceived) {
         ]
     );
 
-    throw new Exception(json_encode([
-            'request_id' => $requestId,
-            'document_id' => $documentModel->id,
-            'regularization_sheet_id' => $sheet->id,
-            'total_receipts' => $receipts->count(),
-            'received_by' => $validated['received_by'] ?? null,
-            'received_by_source' => $validated['received_by_source'],
-        ]), 1);
+    // throw new Exception(json_encode([
+    //         'request_id' => $requestId,
+    //         'document_id' => $documentModel->id,
+    //         'regularization_sheet_id' => $sheet->id,
+    //         'total_receipts' => $receipts->count(),
+    //         'received_by' => $validated['received_by'] ?? null,
+    //         'received_by_source' => $validated['received_by_source'],
+    //     ]), 1);
 
 
     return [
@@ -924,7 +924,7 @@ if (!$workflowResponse->successful()) {
     ]);
 }
 
-    public function getRegularizationReceipts($documentIdentifier)
+    public function getRegularizationReceipts(String $documentIdentifier)
 {
     $document = $this->documentService->getDoc($documentIdentifier);
 
@@ -1117,7 +1117,7 @@ if (!$workflowResponse->successful()) {
     ]);
 }
 
-    public function OldgetRegularizpationReceipts($documentIdentifier)
+    public function OldgetRegularizpationReceipts(string $documentIdentifier)
 {
    
 $document = $this->documentService->getDoc($documentIdentifier);
@@ -1183,8 +1183,8 @@ $document = $this->documentService->getDoc($documentIdentifier);
      */
     public function syncItems(
         SyncRegularizationReceiptItemsRequest $request,
-        $documentIdentifier,
-        $receiptCode
+        string $documentIdentifier,
+        string $receiptCode
     ) {
 
 $document = $this->documentService->getDoc($documentIdentifier);
@@ -1362,13 +1362,14 @@ $receipt = RegularizationReceipt::whereCode($receiptCode)->first();
      */
     public function store(
     StoreRegularizationReceiptRequest $request,
-    $documentIdentifier,
+    string $documentIdentifier,
     FileManager $fileManager
 ) {
 
- $document = Str::isUuid($documentIdentifier)
-        ? Document::where('uuid', $documentIdentifier)->firstOrFail()
-        : Document::findOrFail($documentIdentifier);
+
+    $document = $this->documentService->getDoc($documentIdentifier);
+    
+
 
     $document->load('regularization_sheet');
 
@@ -1465,7 +1466,8 @@ $receipt = RegularizationReceipt::whereCode($receiptCode)->first();
     /**
      * Remove the specified resource from storage.
      *
-     * @param  \App\Models\RegularizationReceipt  $regularizationReceipt
+     * @param  string $documentIdentifier
+     * @param  string $receiptCode
      * @return \Illuminate\Http\Response
      */
     public function destroy(
